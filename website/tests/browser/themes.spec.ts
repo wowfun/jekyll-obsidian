@@ -124,10 +124,10 @@ for (const theme of themes) {
     expect(placement.top).toBeLessThanOrEqual(16);
     expect(placement.end).toBeGreaterThanOrEqual(0);
     expect(placement.end).toBeLessThanOrEqual(16);
-    const idleShadow = await button.evaluate((element) => getComputedStyle(element).boxShadow);
     await button.focus();
-    await expect.poll(() => button.evaluate((element) => getComputedStyle(element).boxShadow))
-      .not.toBe(idleShadow);
+    await expect(button).toBeFocused();
+    await expect(button).toHaveCSS("outline-style", "solid");
+    await expect(button).toHaveCSS("outline-width", "2px");
     await page.keyboard.press("Enter");
     await expect(button).toHaveAccessibleName("Copied");
     await expect(button.locator("[data-copy-icon='success']")).toBeVisible();
@@ -731,7 +731,8 @@ test("Minimal recent post cards expose one article link across the whole card", 
   const title = card.getByRole("link", { name: "A complete card target" });
   await title.focus();
   await expect(title).toBeFocused();
-  expect(await card.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  await expect(title).toHaveCSS("outline-style", "solid");
+  await expect(title).toHaveCSS("outline-width", "2px");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/__fixture__\/post-target\/$/);
 
@@ -833,10 +834,12 @@ test("Minimal Portfolio filters one-column projects and keeps repository links i
   await projectLink.focus();
   await page.keyboard.press("Tab");
   await expect(repositoryLink).toBeFocused();
-  expect(await repositoryLink.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  await expect(repositoryLink).toHaveCSS("outline-style", "solid");
+  await expect(repositoryLink).toHaveCSS("outline-width", "2px");
   await page.keyboard.press("Shift+Tab");
   await expect(projectLink).toBeFocused();
-  expect(await card.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
+  await expect(projectLink).toHaveCSS("outline-style", "solid");
+  await expect(projectLink).toHaveCSS("outline-width", "2px");
   const summaryBox = (await card.locator(".minimal-portfolio-card__summary").boundingBox())!;
   await page.mouse.click(summaryBox.x + summaryBox.width / 2, summaryBox.y + summaryBox.height / 2);
   await expect(page).toHaveURL(importedSite("minimal", "/portfolio/jekyll-obsidian/"));
