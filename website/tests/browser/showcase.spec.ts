@@ -42,7 +42,8 @@ for (const locale of ["en", "zh-CN"] as const) {
         const link = cards.getByRole("link", { name: item.title, exact: true });
         await link.focus();
         await expect(link).toBeFocused();
-        expect(await link.evaluate(element => getComputedStyle(element.closest("article")!).boxShadow)).not.toBe("none");
+        await expect(link).toHaveCSS("outline-style", "solid");
+        await expect(link).toHaveCSS("outline-width", "2px");
         await page.keyboard.press("Enter");
         await expect(page).toHaveURL(`${root}${prefix}/portfolio/${item.slug}/`);
         await expect(page.getByRole("heading", { level: 1, name: item.title, exact: true })).toBeVisible();
