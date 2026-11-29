@@ -1021,6 +1021,7 @@ test("Minimal Home owns counted Topics and article pages do not repeat them", as
     await expect(topics.locator("[data-local-graph-section]")).toBeVisible();
     await expect(topics.getByRole("heading", { name: "On this page" })).toBeVisible();
     const capsule = topics.locator(".context-tag-list a", { hasText: "release-notes" });
+    await expect(capsule).toHaveAccessibleName("release-notes 1 notes");
     await expect(capsule.locator(".context-tag__count")).toHaveText("1");
     await expect(capsule).toHaveAttribute("href", /\/blog\/\?topic=/);
     await expect(capsule).not.toContainText("#");
