@@ -1,6 +1,7 @@
 @layer reset, aui, tokens, base, composition, content, components, utilities;
 @import "./styles/aui/tokens.css";
 @import "./styles/aui/base.css";
+@import "./styles/aui/hover-preview.css";
 @import "./styles/aui/relationship-graph.css";
 
 @layer tokens {
@@ -914,13 +915,13 @@
     font-style: italic;
   }
 
-  .note-content a:not(.tag-chip):not(.website-embed__source) {
+  :is(.note-content, .aui-hover-preview__body) a:not(.tag-chip):not(.website-embed__source) {
     color: color-mix(in srgb, var(--violet) 88%, var(--ink));
     text-decoration-color: color-mix(in srgb, var(--violet) 44%, transparent);
     text-decoration-thickness: 0.08em;
   }
 
-  .note-content a:hover {
+  :is(.note-content, .aui-hover-preview__body) a:hover {
     text-decoration-color: currentColor;
   }
 
@@ -1759,134 +1760,59 @@
     letter-spacing: 0.08em;
   }
 
-  .note-preview {
-    position: fixed;
+  .aui-hover-preview {
     z-index: 80;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    inline-size: min(420px, calc(100vw - 24px));
-    max-block-size: min(560px, calc(100vh - 24px));
-    border: 1px solid var(--line-strong);
-    border-radius: 0.55rem;
-    background: var(--surface);
-    box-shadow: 0 18px 54px rgb(25 28 44 / 20%);
-    overflow: hidden;
-    pointer-events: auto;
+    overflow-wrap: anywhere;
   }
 
-  .note-preview__header {
-    padding: 0.9rem 1rem 0.85rem;
-    border-block-end: 1px solid var(--line);
-  }
-
-  .note-preview__eyebrow {
-    margin-block-end: 0.35rem;
-    color: var(--teal);
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
-  }
-
-  .note-preview__title {
-    display: block;
-    margin: 0;
-    font-family: var(--font-article);
-    font-size: 1.05rem;
-    line-height: 1.3;
-  }
-
-  .note-preview__title-link {
-    color: inherit;
-    text-decoration-color: transparent;
-    text-decoration-thickness: 0.08em;
-    text-underline-offset: 0.18em;
-  }
-
-  .note-preview__title-link:hover {
-    color: var(--violet);
-    text-decoration-color: currentColor;
-  }
-
-  .note-preview__description {
-    margin-block-start: 0.45rem;
-    color: var(--ink);
-    font-family: var(--font-article);
-    font-size: 0.76rem;
-    line-height: 1.55;
-  }
-
-  .note-preview__body {
-    min-block-size: 4rem;
-    max-block-size: min(240px, calc(100vh - 170px));
-    padding: 0.85rem 1rem 1rem;
-    color: var(--ink);
-    font-family: var(--font-article);
-    font-size: 0.78rem;
-    line-height: 1.58;
+  .aui-hover-preview__header {
+    flex: none;
+    max-block-size: min(180px, calc(var(--aui-available-height, 100dvh) / 2));
     overflow: auto;
-    overscroll-behavior: auto;
-    scrollbar-width: thin;
+    overscroll-behavior: contain;
   }
 
-  .note-preview__body:focus-visible {
-    outline: 2px solid var(--ink);
+  .aui-hover-preview__body {
+    min-block-size: 0;
+    max-block-size: 240px;
+    font-family: var(--font-article);
+    line-height: 1.58;
+  }
+
+  .aui-hover-preview__body:focus-visible {
+    outline: 2px solid var(--aui-focus-ring);
     outline-offset: -3px;
   }
 
-  .note-preview__body > :first-child {
-    margin-block-start: 0;
-  }
-
-  .note-preview__body > :last-child {
-    margin-block-end: 0;
-  }
-
-  .note-preview__body p,
-  .note-preview__body ul,
-  .note-preview__body ol,
-  .note-preview__body blockquote,
-  .note-preview__body pre,
-  .note-preview__body table {
+  .aui-hover-preview__body :is(p, ul, ol, blockquote, pre, table) {
     margin-block: 0.7rem;
   }
 
-  .note-preview__body h1,
-  .note-preview__body h2,
-  .note-preview__body h3,
-  .note-preview__body h4,
-  .note-preview__body h5,
-  .note-preview__body h6 {
+  .aui-hover-preview__body :is(h1, h2, h3, h4, h5, h6) {
     margin-block: 1rem 0.4rem;
-    color: var(--ink);
-    font-family: var(--font-article);
     font-size: 0.92rem;
     line-height: 1.35;
   }
 
-  .note-preview__body pre,
-  .note-preview__body table {
-    max-inline-size: 100%;
+  .aui-hover-preview__body > :first-child { margin-block-start: 0; }
+  .aui-hover-preview__body > :last-child { margin-block-end: 0; }
+
+  .aui-hover-preview__body pre {
+    padding: var(--aui-space-3);
+    border-radius: var(--aui-radius-sm);
+    background: var(--code-surface);
+    font: var(--aui-font-code-md);
     overflow: auto;
   }
 
-  .note-preview__body pre {
-    padding: 0.65rem;
-    border-radius: 0.3rem;
-    background: var(--code-surface);
-    font-family: var(--font-ui);
-    font-size: 0.68rem;
-  }
-
-  .note-preview__body table {
+  .aui-hover-preview__body table {
     border-collapse: collapse;
     font-family: var(--font-ui);
   }
 
-  .note-preview__body th,
-  .note-preview__body td {
-    padding: 0.35rem 0.45rem;
-    border: 1px solid var(--line);
+  .aui-hover-preview__body :is(th, td) {
+    padding: var(--aui-space-1) var(--aui-space-2);
+    border: var(--aui-border-hairline) solid var(--aui-border-l2);
     text-align: start;
   }
 

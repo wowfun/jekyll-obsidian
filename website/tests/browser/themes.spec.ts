@@ -1797,16 +1797,24 @@ test("search input indicates focus with one border", async ({ page }) => {
 test("Minimal previews use catalog text without injecting active content", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "desktop preview assertion");
   await page.goto(site("minimal"));
-  await page.locator(".website-link[data-note-id='docs/中文示例.md']").focus();
+  const anchor = page.locator(".website-link[data-note-id='docs/中文示例.md']");
+  await anchor.focus();
   const preview = page.locator("[data-note-preview]");
   await expect(preview).toContainText("CJK Showcase");
-  await expect(preview.locator(".note-preview__title-link")).toHaveAttribute("href", /\/docs\/%E4%B8%AD%E6%96%87%E7%A4%BA%E4%BE%8B\/$/);
+  await expect(preview.locator(".aui-hover-preview__title-link")).toHaveAttribute("href", /\/docs\/%E4%B8%AD%E6%96%87%E7%A4%BA%E4%BE%8B\/$/);
   await expect(preview.locator('[data-preview-body-ready]')).toHaveCount(0);
   await page.keyboard.press('Alt+ArrowDown');
-  expect((await preview.locator(".note-preview__body").boundingBox())!.height).toBeLessThanOrEqual(240);
-  await expect(preview.locator(".note-preview__body")).toHaveAttribute("data-preview-body-ready", "true");
+  const body = preview.locator(".aui-hover-preview__body");
+  await expect(body).toHaveAttribute("data-preview-body-ready", "true");
+  expect((await body.boundingBox())!.height).toBeLessThanOrEqual(240);
+  await expect(body).toHaveCSS("overscroll-behavior-y", "contain");
+  await expect(preview.locator(".aui-hover-preview__title-link")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(body).toBeFocused();
   await expect(preview).toContainText("中文、日文和拉丁字母可以写在同一个知识库里");
   await expect(preview.locator("iframe, script")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(anchor).toBeFocused();
 });
 
 test("every theme places the local graph first in documentation context", async ({ page }, testInfo) => {

@@ -569,6 +569,8 @@ class JekyllAdapterTest < Minitest::Test
         assert_equal messages.fetch("graph_loading"), status.text, theme
         assert_equal messages.fetch("graph_unavailable"), status.parent["data-graph-unavailable"], theme
       end
+      preview = document.at_css('meta[name="website:preview"]')
+      assert_equal messages.fetch("preview_truncated"), preview["data-truncated-label"], theme
     end
   end
 

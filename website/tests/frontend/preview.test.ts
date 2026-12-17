@@ -78,13 +78,13 @@ describe("note previews", () => {
     await vi.waitFor(() => expect(document.querySelector("[data-preview-body-ready]")).not.toBeNull());
 
     const preview = document.querySelector<HTMLElement>("[data-note-preview]")!;
-    expect(preview.querySelector(".note-preview__title")?.textContent).toBe("Safe note");
-    expect(preview.querySelector(".note-preview__title-link")?.getAttribute("href")).toBe("/safe/");
-    expect(preview.querySelector(".note-preview__description")?.textContent).toBe("A useful summary.");
-    expect(preview.querySelector(".note-preview__body")?.textContent).toContain("First paragraph.");
+    expect(preview.querySelector(".aui-hover-preview__title")?.textContent).toBe("Safe note");
+    expect(preview.querySelector(".aui-hover-preview__title-link")?.getAttribute("href")).toBe("/safe/");
+    expect(preview.querySelector(".aui-hover-preview__description")?.textContent).toBe("A useful summary.");
+    expect(preview.querySelector(".aui-hover-preview__body")?.textContent).toContain("First paragraph.");
     expect(preview.querySelector("h1")).toBeNull();
     expect(preview.textContent).not.toContain("Repeated heading");
-    expect(preview.querySelector(".note-preview__body a, script, iframe, form, input, video")).toBeNull();
+    expect(preview.querySelector(".aui-hover-preview__body a, script, iframe, form, input, video")).toBeNull();
     expect(preview.textContent).toContain("Plain link text");
     expect(preview.querySelector("table code")).toBeNull();
     expect(preview.querySelector("table")).not.toBeNull();
@@ -93,10 +93,39 @@ describe("note previews", () => {
     link.focus();
     expand(link);
     await vi.waitFor(() => expect(document.activeElement).toBe(preview.querySelector('a')));
-    const titleLink = preview.querySelector<HTMLAnchorElement>(".note-preview__title-link")!;
+    const titleLink = preview.querySelector<HTMLAnchorElement>(".aui-hover-preview__title-link")!;
     expect(document.activeElement).toBe(titleLink);
     titleLink.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Tab" }));
-    expect(document.activeElement).toBe(preview.querySelector(".note-preview__body"));
+    expect(document.activeElement).toBe(preview.querySelector(".aui-hover-preview__body"));
+  });
+
+  it("releases the catalog on navigation and marks truncated bodies, including cache hits", async () => {
+    document.querySelector<HTMLMetaElement>('[name="website:preview"]')!.dataset.truncatedLabel = "点击标题阅读全文。";
+    let catalogs = 0;
+    let bodies = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).includes("catalog.v1.json")) {
+        catalogs++;
+        return new Response(catalog([{id: "long", title: "Long", url: "/long/"}]));
+      }
+      bodies++;
+      return new Response('<div class="note-content">' + "<p>Text</p>".repeat(1100) + "</div>");
+    });
+    const { initialisePreviews } = await import("../../src/frontend/preview");
+    const link = anchor("long");
+    const close = initialisePreviews();
+    for (let i = 0; i < 2; i++) {
+      expand(link);
+      await vi.waitFor(() => expect(document.querySelector("[data-preview-body-ready]")?.lastElementChild?.textContent).toBe("点击标题阅读全文。"));
+      document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+      await vi.waitFor(() => expect(document.querySelector("[data-note-preview]")).toBeNull());
+    }
+    expect([catalogs, bodies]).toEqual([1, 1]);
+    close();
+    initialisePreviews();
+    expand(link);
+    await vi.waitFor(() => expect(document.querySelector("[data-preview-body-ready]")).not.toBeNull());
+    expect([catalogs, bodies]).toEqual([2, 2]);
   });
 
   it("caches successful page requests and ignores stale page responses", async () => {
@@ -161,7 +190,7 @@ describe("note previews", () => {
 
     const outerWheel = vi.fn();
     document.addEventListener("wheel", outerWheel, { once: true });
-    const body = preview.querySelector<HTMLElement>(".note-preview__body")!;
+    const body = preview.querySelector<HTMLElement>(".aui-hover-preview__body")!;
     Object.defineProperties(body, {
       clientHeight: { configurable: true, value: 200 },
       scrollHeight: { configurable: true, value: 1_000 }
@@ -197,6 +226,18 @@ describe("note previews", () => {
     expect(document.querySelector('[data-note-preview]')).toBeNull();
   });
 
+  it("shows the summary when keyboard focus precedes lazy feature initialization", async () => {
+    const fetchMock = vi.fn(async () => new Response(catalog([{id:"a.md", title:"A", url:"/a/"}])));
+    vi.stubGlobal("fetch", fetchMock);
+    const link = anchor("a.md");
+    link.focus();
+    const { initialisePreviews } = await import("../../src/frontend/preview");
+    initialisePreviews();
+    await vi.waitFor(() => expect(document.querySelector(".aui-hover-preview__title")?.textContent).toBe("A"));
+    expect(document.activeElement).toBe(link);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("keeps the catalog and body cache usable after tabbing out of an expanded preview", async () => {
     let catalogSignal: AbortSignal | undefined;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, options?: RequestInit) => {
@@ -211,7 +252,9 @@ describe("note previews", () => {
     const { initialisePreviews } = await import('../../src/frontend/preview');
     initialisePreviews(); expand(link);
     await vi.waitFor(() => expect(document.querySelector('[data-preview-body-ready]')).not.toBeNull());
-    document.querySelector('.note-preview__body')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    const body = document.querySelector<HTMLElement>('.aui-hover-preview__body')!;
+    body.focus();
+    body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
     expect(document.querySelector('[data-note-preview]')).toBeNull();
     expect(catalogSignal?.aborted).toBe(false);
     expand(link);
@@ -235,17 +278,17 @@ describe("note previews", () => {
     expect(document.querySelector('[data-note-preview]')).toBeNull();
   });
 
-  it.each([['entry count', 25, 20], ['byte weight', 4, 750_000]] as const)("evicts by %s and clears cached bodies on navigation", async (_name, count, bytes) => {
+  it.each([['entry count', 25, 1], ['sanitized node count', 15, 500]] as const)("evicts by %s and clears cached bodies on navigation", async (_name, count, paragraphs) => {
     const notes = Array.from({ length: count }, (_, id) => ({ id: `${id}.md`, title: String(id), url: `/${id}/` }));
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => new Response(String(input).includes('catalog')
-      ? catalog(notes) : `<div class="note-content"><p>${'a'.repeat(bytes)}</p></div>`));
+      ? catalog(notes) : `<div class="note-content">${'<p>a</p>'.repeat(paragraphs)}</div>`));
     vi.stubGlobal('fetch', fetchMock);
     const links = notes.map(note => anchor(note.id));
     const { initialisePreviews } = await import('../../src/frontend/preview');
     initialisePreviews();
     for (const link of links) {
       expand(link);
-      await vi.waitFor(() => expect(document.querySelector('.note-preview__title')?.textContent).toBe(link.dataset.noteId!.replace('.md', '')));
+      await vi.waitFor(() => expect(document.querySelector('.aui-hover-preview__title')?.textContent).toBe(link.dataset.noteId!.replace('.md', '')));
       await vi.waitFor(() => expect(document.querySelector('[data-preview-body-ready]')).not.toBeNull());
     }
     expand(links[0]!);

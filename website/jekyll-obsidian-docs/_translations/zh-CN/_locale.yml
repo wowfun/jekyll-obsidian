@@ -199,6 +199,7 @@ messages:
   local_graph: 局部关系图
   close_full_graph: 关闭完整关系图
   close_local_graph: 关闭局部关系图
+  preview_truncated: 点击标题阅读全文。
   graph_local_too_large: 局部关系图过大，无法显示。
   graph_loading: 正在载入关系图…
   graph_limited: 仅显示部分邻近笔记，可通过搜索查找其他关联。

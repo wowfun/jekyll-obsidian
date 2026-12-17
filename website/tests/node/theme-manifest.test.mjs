@@ -73,10 +73,12 @@ test("publishes independent theme and feature asset closures", async () => {
   const mermaidBytes = await closureBytes(manifest.features.mermaid.files);
   assert.ok(mermaidBytes < 6_000_000, `mermaid stays below 6 MB (${mermaidBytes} bytes)`);
 
+  assert.ok(await closureBytes(manifest.features.previews.files) < 50_000, "previews stay below 50 KB");
+
   const coreFiles = new Set(
     Object.values(manifest.entries).flatMap((entry) => entry.files)
   );
-  for (const feature of ["graph", "math", "mermaid", "search"]) {
+  for (const feature of ["graph", "math", "mermaid", "previews", "search"]) {
     const entryFile = manifest.features[feature].files.find((file) =>
       new RegExp(`^${feature}-[A-Z0-9]+\\.js$`).test(file)
     );

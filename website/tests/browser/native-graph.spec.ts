@@ -67,6 +67,61 @@ test("crowded graph keeps every link and reveals a hidden title on focus", async
   expect((await graphGeometry(view)).overlappingTitles).toEqual([]);
 });
 
+test("four catalog-verified previews close one level per Escape", async ({page, isMobile}) => {
+  test.skip(isMobile, "The nested keyboard interaction uses a desktop keyboard.");
+  await page.goto("/__site__/minimal/docs/Getting%20Started/");
+  const first = page.locator(".note-content .website-link[data-note-id]").first();
+  const id = await first.getAttribute("data-note-id");
+  const catalogUrl = await page.locator('meta[name="website:preview"]').getAttribute("content");
+  const catalog = await (await page.request.get(catalogUrl!)).json() as {notes:{id:string;url:string}[]};
+  const chain = [catalog.notes.find(note => note.id === id)!, ...catalog.notes.filter(note => note.id !== id).slice(0,4)];
+  expect(chain).toHaveLength(5);
+  for (let i = 0; i < 4; i++) {
+    const next = chain[i+1]!;
+    await page.route(new URL(chain[i]!.url, page.url()).href, route =>
+      route.fulfill({contentType:"text/html",body:`<div class="note-content"><p><a href="${next.url}" data-note-id="${next.id}">Next note</a></p></div>`}));
+  }
+  let anchor = first;
+  const cards = page.locator("[data-note-preview]");
+  for (let depth = 0; depth < 4; depth++) {
+    await anchor.press("Alt+ArrowDown");
+    await expect(cards).toHaveCount(depth + 1);
+    anchor = cards.nth(depth).locator("[data-preview-body-ready] a").first();
+    await expect(anchor).toBeAttached();
+  }
+  await anchor.press("Alt+ArrowDown");
+  await expect(cards).toHaveCount(4);
+  for (let count = 3; count >= 0; count--) {
+    await page.keyboard.press("Escape");
+    await expect(cards).toHaveCount(count);
+  }
+});
+
+test("an expanded preview in a modal dismisses before its dialog", async ({page, isMobile}) => {
+  test.skip(isMobile, "Keyboard preview interaction");
+  await page.goto("/__site__/minimal/docs/Getting%20Started/");
+  const anchor = page.locator(".note-content .website-link[data-note-id]").first();
+  await anchor.evaluate(link => {
+    const dialog = document.createElement("dialog");
+    dialog.dataset.dialog = "browse";
+    dialog.id = "preview-test-dialog";
+    dialog.append(link.cloneNode(true));
+    document.body.prepend(dialog);
+    const opener = document.createElement("button");
+    opener.dataset.dialogOpen = "browse";
+    document.body.append(opener);
+    opener.click();
+  });
+  const dialog = page.locator("#preview-test-dialog");
+  await dialog.locator(".website-link").press("Alt+ArrowDown");
+  await expect(dialog.locator("[data-preview-body-ready]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog.locator("[data-note-preview]")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
 test("graph releases outside the stage and after losing capture, even with reduced motion", async ({ page, isMobile }) => {
   test.skip(isMobile, "Mouse capture across the graph boundary");
   await page.emulateMedia({ reducedMotion: "reduce" });

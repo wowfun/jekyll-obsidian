@@ -98,7 +98,7 @@ function initialisePageFeatures(): void {
   if (readSiteUrl("preview")) {
     void import("./preview")
       .then(({ initialisePreviews }) => {
-        if (generation === pageFeatureGeneration) initialisePreviews();
+        if (generation === pageFeatureGeneration) cleanups.push(initialisePreviews());
       })
       .catch(() => {});
   }

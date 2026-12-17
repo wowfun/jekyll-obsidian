@@ -221,6 +221,7 @@ module JekyllObsidian
       "local_graph" => "Local graph",
       "close_full_graph" => "Close full graph",
       "close_local_graph" => "Close local graph",
+      "preview_truncated" => "Select the title to read the full note.",
       "graph_local_too_large" => "This local graph is too large to display.",
       "graph_loading" => "Loading graph…",
       "graph_limited" => "Showing nearby notes. Use search to find other connections.",
