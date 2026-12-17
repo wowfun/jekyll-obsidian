@@ -6,6 +6,7 @@ const state = vi.hoisted(() => {
   return {
     loaded: new Promise<void>((resolve) => { release = resolve; }),
     release: () => release(),
+    mediaInit: vi.fn(), copyInit: vi.fn(), renderMath: vi.fn(),
     archiveImport: vi.fn(), favoritesImport: vi.fn(),
     archiveCleanup: vi.fn(), favoritesCleanup: vi.fn(),
     archiveInit: vi.fn(), favoritesInit: vi.fn()
@@ -20,6 +21,26 @@ vi.mock("../../src/frontend/favorite-controls", async () => {
   state.favoritesImport();
   await state.loaded;
   return { initialiseFavorites: () => { state.favoritesInit(); return state.favoritesCleanup; } };
+});
+vi.mock("../../src/frontend/media-viewer", async () => {
+  await state.loaded;
+  return { initialiseImageViewer: () => { state.mediaInit(); return () => {}; }, initialiseMediaViewerControls: vi.fn() };
+});
+vi.mock("../../src/frontend/code-block-copy", async () => {
+  await state.loaded;
+  return { initialiseCodeBlockCopy: () => { state.copyInit(); return () => {}; } };
+});
+vi.mock("../../src/frontend/math", async () => {
+  await state.loaded;
+  return { renderMath: state.renderMath };
+});
+vi.mock("../../src/frontend/graph", async () => {
+  await state.loaded;
+  throw new Error("Graph import failed");
+});
+vi.mock("../../src/frontend/preview", async () => {
+  await state.loaded;
+  throw new Error("Preview import failed");
 });
 import { initialiseWebsite } from "../../src/frontend/main";
 
@@ -37,7 +58,8 @@ it("loads only marked pages, discards stale imports, and cleans up each initiali
     document.dispatchEvent(new CustomEvent(PAGE_CHANGE_EVENT));
   };
   const marked = '<main data-paged-archive><p data-archive-status></p><p data-filter-empty hidden>No matching entries</p></main><div data-favorites-ui></div><p data-favorite-status></p>';
-  navigate(marked);
+  const note = '<div class="note-content"><img data-website-image><pre>Code</pre><span data-math></span></div>';
+  navigate(marked + note + '<section data-local-graph-section></section><meta name="website:preview" content="/catalog.json">');
   await vi.waitFor(() => {
     expect(state.archiveImport).toHaveBeenCalledTimes(1);
     expect(state.favoritesImport).toHaveBeenCalledTimes(1);
@@ -45,6 +67,16 @@ it("loads only marked pages, discards stale imports, and cleans up each initiali
   navigate("<main>Next document</main>");
   state.release();
   await vi.dynamicImportSettled();
+  expect(state.mediaInit).not.toHaveBeenCalled();
+  expect(state.copyInit).not.toHaveBeenCalled();
+  expect(state.renderMath).not.toHaveBeenCalled();
+  expect(document.documentElement.dataset.previewError).toBeUndefined();
+  expect(document.documentElement.dataset.graphError).toBeUndefined();
+  navigate(note);
+  await vi.dynamicImportSettled();
+  expect(state.mediaInit).toHaveBeenCalledOnce();
+  expect(state.copyInit).toHaveBeenCalledOnce();
+  expect(state.renderMath).toHaveBeenCalledOnce();
   expect(state.archiveInit).not.toHaveBeenCalled();
   expect(state.favoritesInit).not.toHaveBeenCalled();
 

@@ -9,12 +9,10 @@ import { initialiseSidebar } from "./sidebar";
 import { initialisePriorityNavigation } from "./priority-navigation";
 import { initialisePageActions } from "./page-actions";
 import { initialisePdfPreviews } from "./pdf-preview";
-import { initialiseCodeBlockCopy } from "./code-block-copy";
 import { initialiseTweets } from "./tweets";
 import { initialiseAnalytics } from "./analytics";
 import { initialiseAutoHideScrollbars } from "./scrollbars";
 import { initialiseBackToTop } from "./back-to-top";
-import { initialiseImageViewer, initialiseMediaViewerControls } from "./media-viewer";
 import { disposeAll } from "./cleanup";
 import { BEFORE_PAGE_CHANGE_EVENT, PAGE_CHANGE_EVENT } from "./page-navigation-events";
 
@@ -36,9 +34,6 @@ function initialisePageFeatures(): void {
     cleanups.push(initialisePageActions());
     cleanups.push(initialiseBackToTop());
     cleanups.push(initialisePdfPreviews());
-    cleanups.push(initialiseCodeBlockCopy());
-    cleanups.push(initialiseImageViewer());
-    initialiseMediaViewerControls();
     cleanups.push(initialiseTweets());
   } catch (error) {
     try { cleanupPageFeatures(); } catch (cleanupError) { throw new AggregateError([error, cleanupError], "Page feature initialization failed"); }
@@ -81,6 +76,25 @@ function initialisePageFeatures(): void {
       });
   }
 
+  // Unavailable enhancements leave the server-rendered content usable.
+  const hasMermaid = document.querySelector("pre code.language-mermaid, [data-website-mermaid]");
+  const hasMath = document.querySelector("[data-math], [data-math-style], .math-inline, .math-display");
+  if (hasMermaid || hasMath || document.querySelector(".note-content pre")) {
+    void import("./code-block-copy")
+      .then(({ initialiseCodeBlockCopy }) => {
+        if (generation === pageFeatureGeneration) cleanups.push(initialiseCodeBlockCopy());
+      })
+      .catch(() => {});
+  }
+  if (hasMermaid || document.querySelector(".note-content img[data-website-image]")) {
+    void import("./media-viewer")
+      .then(({ initialiseImageViewer, initialiseMediaViewerControls }) => {
+        if (generation !== pageFeatureGeneration) return;
+        cleanups.push(initialiseImageViewer());
+        initialiseMediaViewerControls();
+      })
+      .catch(() => {});
+  }
   if (readSiteUrl("preview")) {
     void import("./preview")
       .then(({ initialisePreviews }) => {
@@ -88,16 +102,14 @@ function initialisePageFeatures(): void {
       })
       .catch(() => {});
   }
-
-  if (document.querySelector("pre code.language-mermaid, [data-website-mermaid]")) {
+  if (hasMermaid) {
     void import("./mermaid")
       .then(({ renderMermaid }) => {
         if (generation === pageFeatureGeneration) return renderMermaid();
       })
       .catch(() => {});
   }
-
-  if (document.querySelector("[data-math], [data-math-style], .math-inline, .math-display")) {
+  if (hasMath) {
     void import("./math")
       .then(({ renderMath }) => {
         if (generation === pageFeatureGeneration) return renderMath();

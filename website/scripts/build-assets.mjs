@@ -24,6 +24,8 @@ const result = await esbuild.build({
     search: "src/frontend/search.ts",
     "search-worker": "src/frontend/search-worker.ts",
     "archive-worker": "src/frontend/archive-worker.ts",
+    "code-block-copy": "src/frontend/code-block-copy.ts",
+    "media-viewer": "src/frontend/media-viewer.ts",
     "archive-filters": "src/frontend/archive-filters.ts",
     "favorite-controls": "src/frontend/favorite-controls.ts",
     graph: "src/frontend/graph.ts",
@@ -107,8 +109,9 @@ const themeSources = {
 };
 // Both themes ship these conditional imports and their static dependencies.
 // They are not roots of the synchronous initial-load closure.
-const lazyEntries = ["src/frontend/archive-filters.ts", "src/frontend/favorite-controls.ts"]
-  .map(outputForEntryPoint);
+const lazySources = ["archive-filters", "favorite-controls", "code-block-copy", "media-viewer"]
+  .map(name => `src/frontend/${name}.ts`);
+const lazyEntries = lazySources.map(outputForEntryPoint);
 const colorSchemeBootstrap = outputForEntryPoint("src/frontend/color-scheme-bootstrap.ts");
 const colorSchemeBootstrapPath = path.relative(
   staged.stagingDirectory,

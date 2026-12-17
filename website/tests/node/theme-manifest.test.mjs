@@ -43,7 +43,7 @@ test("publishes independent theme and feature asset closures", async () => {
     assert.ok(manifest.files.includes(entry.favicon));
     assert.deepEqual(entry.files, [...entry.files].sort());
     assert.ok(await closureBytes(entry.files) < 1_000_000, `${theme} core stays below 1 MB`);
-    for (const lazy of ["archive-filters", "favorite-controls"]) {
+    for (const lazy of ["archive-filters", "favorite-controls", "code-block-copy", "media-viewer"]) {
       assert.ok(entry.files.some((file) => file.startsWith(`${lazy}-`)), `${theme} ships ${lazy}`);
     }
   }
@@ -108,6 +108,6 @@ test("both themes keep their synchronous JavaScript within the initial-load budg
     assert.equal(summary.gzip_bytes, gzipBytes, stale);
     assert.ok(summary.bytes <= 45_000, `${theme}: ${summary.bytes} raw bytes`);
     assert.ok(summary.gzip_bytes <= 18_000, `${theme}: ${summary.gzip_bytes} gzip bytes`);
-    assert.ok(summary.dependencies.every(({ file }) => !/^(archive-filters|favorite-controls|page-navigation)-/.test(file)));
+    assert.ok(summary.dependencies.every(({ file }) => !/^(archive-filters|favorite-controls|page-navigation|media-viewer|code-block-copy)-/.test(file)));
   }
 });
