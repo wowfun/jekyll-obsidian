@@ -1,0 +1,282 @@
+/* AUTO-GENERATED FROM DESIGN.md BY scripts/compile-design.mjs — DO NOT EDIT MANUALLY. */
+@layer aui.tokens, aui.base, aui.components;
+
+@layer aui.tokens {
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root,
+  .aui-root {
+    --aui-token-contract-version: "1.0.0";
+    --aui-radius-none: 0px;
+    --aui-radius-xs: 4px;
+    --aui-radius-sm: 8px;
+    --aui-radius-md: 12px;
+    --aui-radius-lg: 16px;
+    --aui-radius-xl: 20px;
+    --aui-radius-panel: 28px;
+    --aui-radius-full: 9999px;
+    --aui-space-0: 0px;
+    --aui-space-1: 4px;
+    --aui-space-2: 8px;
+    --aui-space-3: 12px;
+    --aui-space-4: 16px;
+    --aui-space-5: 20px;
+    --aui-space-6: 24px;
+    --aui-space-8: 32px;
+    --aui-space-10: 40px;
+    --aui-space-12: 48px;
+    --aui-space-0-5: 2px;
+    --aui-space-1-5: 6px;
+    --aui-space-2-5: 10px;
+    --aui-space-chat-min: 680px;
+    --aui-space-chat-max: 880px;
+    --aui-space-rail-width: 28px;
+    --aui-space-row-compact: 24px;
+    --aui-space-control-sm: 28px;
+    --aui-space-control-md: 32px;
+    --aui-space-control-lg: 40px;
+    --aui-space-touch-min: 44px;
+    --aui-font-sans:
+      Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --aui-font-mono:
+      "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono",
+      "PingFang SC", "Microsoft YaHei", monospace;
+    --aui-content-font-size: 14px;
+    --aui-code-font-size: 12px;
+    --aui-font-ui-xl: 500 24px/1.3 var(--aui-font-sans);
+    --aui-font-ui-xl-size: 24px;
+    --aui-font-ui-xl-tracking: -0.36px;
+    --aui-font-ui-lg: 500 18px/1.35 var(--aui-font-sans);
+    --aui-font-ui-lg-size: 18px;
+    --aui-font-ui-lg-tracking: -0.18px;
+    --aui-font-ui-md: 400 14px/1.5 var(--aui-font-sans);
+    --aui-font-ui-md-size: 14px;
+    --aui-font-ui-md-medium: 500 14px/1.5 var(--aui-font-sans);
+    --aui-font-ui-md-medium-size: 14px;
+    --aui-font-ui-sm: 400 13px/1.45 var(--aui-font-sans);
+    --aui-font-ui-sm-size: 13px;
+    --aui-font-ui-sm-medium: 500 13px/1.45 var(--aui-font-sans);
+    --aui-font-ui-sm-medium-size: 13px;
+    --aui-font-ui-xs: 400 12px/1.4 var(--aui-font-sans);
+    --aui-font-ui-xs-size: 12px;
+    --aui-font-ui-xxs: 500 11px/1.35 var(--aui-font-sans);
+    --aui-font-ui-xxs-size: 11px;
+    --aui-font-code-md: 400 12px/1.55 var(--aui-font-mono);
+    --aui-font-code-md-size: 12px;
+    --aui-font-code-xs: 400 11px/1.45 var(--aui-font-mono);
+    --aui-font-code-xs-size: 11px;
+    --aui-duration-state-change: 120ms;
+    --aui-ease-state-change: cubic-bezier(0.2, 0, 0, 1);
+    --aui-duration-surface-enter: 180ms;
+    --aui-ease-surface-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --aui-duration-surface-exit: 130ms;
+    --aui-ease-surface-exit: cubic-bezier(0.4, 0, 1, 1);
+    --aui-duration-layout-shift: 220ms;
+    --aui-ease-layout-shift: cubic-bezier(0.2, 0, 0, 1);
+    --aui-border-hairline: 0.5px;
+    --aui-backdrop-menu: blur(32px) saturate(150%);
+    --aui-scrollbar-size: 5px;
+    --aui-chat-content-width: clamp(
+      var(--aui-space-chat-min),
+      64%,
+      var(--aui-space-chat-max)
+    );
+  }
+
+  .light,
+  .theme-light {
+    color-scheme: light;
+  }
+
+  .dark,
+  .theme-dark {
+    color-scheme: dark;
+  }
+
+  [data-color-scheme="system"],
+  [data-color-scheme="auto"] {
+    color-scheme: light dark;
+  }
+
+  [data-color-scheme="light"] {
+    color-scheme: light;
+  }
+
+  [data-color-scheme="dark"] {
+    color-scheme: dark;
+  }
+
+  [data-theme="system"],
+  [data-theme="auto"] {
+    color-scheme: light dark;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  [data-aui-theme="system"],
+  [data-aui-theme="auto"] {
+    color-scheme: light dark;
+  }
+
+  [data-aui-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-aui-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  [data-aui-resolved-theme="system"],
+  [data-aui-resolved-theme="auto"] {
+    color-scheme: light dark;
+  }
+
+  [data-aui-resolved-theme="light"] {
+    color-scheme: light;
+  }
+
+  [data-aui-resolved-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  :root,
+  .aui-root,
+  .light,
+  .theme-light,
+  .dark,
+  .theme-dark,
+  [data-color-scheme],
+  [data-theme],
+  [data-aui-theme],
+  [data-aui-resolved-theme] {
+    --aui-surface-base: light-dark(#ffffff, #0b0e14);
+    --aui-surface-layer-1: light-dark(#f8fafc, #11161f);
+    --aui-surface-layer-2: light-dark(#f1f5f9, #171d29);
+    --aui-surface-layer-3: light-dark(#e2e8f0, #1e293b);
+    --aui-surface-module: light-dark(#ffffff, #11161f);
+    --aui-surface-input: light-dark(#ffffff, #141a24);
+    --aui-surface-bubble: light-dark(#f1f5f9, #1b2230);
+    --aui-surface-code: light-dark(#f8fafc, #0e121a);
+    --aui-surface-code-banner: light-dark(#f1f5f9, #141a24);
+    --aui-surface-menu: light-dark(#ffffffe0, #141a24e0);
+    --aui-scrim-modal: light-dark(#0f172a5c, #00000099);
+    --aui-ink-primary: light-dark(#0b0e14, #f1f5f9);
+    --aui-ink-secondary: light-dark(#334155, #cbd5e1);
+    --aui-ink-tertiary: light-dark(#475569, #94a3b8);
+    --aui-ink-muted: light-dark(#526277, #7c8ba1);
+    --aui-ink-on-accent: light-dark(#ffffff, #0b0e14);
+    --aui-ink-link: light-dark(#1d4ed8, #60a5fa);
+    --aui-ink-shimmer: light-dark(#0000004d, #ffffff73);
+    --aui-accent-solid: light-dark(#0b0e14, #f1f5f9);
+    --aui-accent-solid-hover: light-dark(#1e293b, #ffffff);
+    --aui-accent-brand: light-dark(#2563eb, #60a5fa);
+    --aui-focus-ring: light-dark(#2563eb, #60a5fa);
+    --aui-border-l1: light-dark(#0f172a12, #ffffff12);
+    --aui-border-l2: light-dark(#0f172a21, #ffffff21);
+    --aui-border-l3: light-dark(#0f172a38, #ffffff38);
+    --aui-border-l4: light-dark(#0f172a80, #ffffff7a);
+    --aui-interactive-hover: light-dark(#0f172a0d, #ffffff0f);
+    --aui-interactive-active: light-dark(#0f172a17, #ffffff1c);
+    --aui-interactive-selected: light-dark(#2563eb1a, #60a5fa29);
+    --aui-state-info-fg: light-dark(#1d4ed8, #93c5fd);
+    --aui-state-info-bg: light-dark(#2563eb14, #3b82f626);
+    --aui-state-info-border: light-dark(#2563eb5c, #60a5fa6b);
+    --aui-state-info-solid: light-dark(#2563eb, #3b82f6);
+    --aui-state-success-fg: light-dark(#166534, #86efac);
+    --aui-state-success-bg: light-dark(#16a34a17, #22c55e26);
+    --aui-state-success-border: light-dark(#16a34a5c, #4ade8066);
+    --aui-state-success-solid: light-dark(#16a34a, #22c55e);
+    --aui-state-warn-fg: light-dark(#92400e, #fcd34d);
+    --aui-state-warn-bg: light-dark(#d977061a, #f59e0b26);
+    --aui-state-warn-border: light-dark(#d9770666, #fbbf246b);
+    --aui-state-warn-solid: light-dark(#d97706, #f59e0b);
+    --aui-state-danger-fg: light-dark(#b91c1c, #fca5a5);
+    --aui-state-danger-bg: light-dark(#dc262614, #ef444429);
+    --aui-state-danger-border: light-dark(#dc262661, #f871716b);
+    --aui-state-danger-solid: light-dark(#dc2626, #ef4444);
+    --aui-state-done-fg: light-dark(#6d28d9, #c4b5fd);
+    --aui-state-done-bg: light-dark(#7c3aed17, #8b5cf629);
+    --aui-state-done-border: light-dark(#7c3aed5c, #a78bfa6b);
+    --aui-state-done-solid: light-dark(#7c3aed, #8b5cf6);
+    --aui-state-idle: light-dark(#64748b, #94a3b8);
+    --aui-diff-add-fg: light-dark(#166534, #86efac);
+    --aui-diff-add-bg: light-dark(#16a34a1a, #22c55e24);
+    --aui-diff-add-bar: light-dark(#16a34a, #22c55e);
+    --aui-diff-del-fg: light-dark(#b91c1c, #fca5a5);
+    --aui-diff-del-bg: light-dark(#dc26261a, #ef444424);
+    --aui-diff-del-bar: light-dark(#dc2626, #ef4444);
+    --aui-chart-system: light-dark(#7c3aed, #8b5cf6);
+    --aui-chart-tools: light-dark(#d97706, #f59e0b);
+    --aui-chart-messages: light-dark(#2563eb, #3b82f6);
+    --aui-graph-node: light-dark(#475569, #e4e8e8);
+    --aui-graph-accent: light-dark(#7c3aed, #c4b5fd);
+    --aui-graph-embed: light-dark(#0d9488, #2dd4bf);
+    --aui-graph-edge: light-dark(#4755696b, #94a3b861);
+    --aui-scrollbar-thumb: light-dark(#0f172a2e, #ffffff2e);
+    --aui-scrollbar-thumb-hover: light-dark(#0f172a52, #ffffff52);
+    --aui-shadow-ambient: light-dark(#0f172a14, #0000005c);
+    --aui-shadow-key: light-dark(#0f172a24, #0000008f);
+    --aui-elevation-stroke-color: var(--aui-border-l2);
+    --aui-elevation-soft:
+      0 0 0 0.5px var(--aui-elevation-stroke-color),
+      0 4px 16px -2px var(--aui-shadow-ambient);
+    --aui-elevation-prominent:
+      0 0 0 0.5px var(--aui-elevation-stroke-color),
+      0 12px 28px -4px var(--aui-shadow-key);
+    --aui-elevation-panel:
+      0 0 0 0.5px var(--aui-elevation-stroke-color),
+      0 24px 48px -8px var(--aui-shadow-key);
+    color: var(--aui-ink-primary);
+    accent-color: var(--aui-accent-brand);
+  }
+
+  @media (forced-colors: active) {
+    :root,
+    .aui-root,
+    .light,
+    .theme-light,
+    .dark,
+    .theme-dark,
+    [data-color-scheme],
+    [data-theme],
+    [data-aui-theme],
+    [data-aui-resolved-theme] {
+      --aui-border-hairline: 1px;
+      --aui-surface-base: Canvas;
+      --aui-surface-layer-1: Canvas;
+      --aui-surface-layer-2: Canvas;
+      --aui-surface-layer-3: Canvas;
+      --aui-surface-module: Canvas;
+      --aui-surface-input: Field;
+      --aui-surface-bubble: Canvas;
+      --aui-surface-code: Canvas;
+      --aui-surface-code-banner: Canvas;
+      --aui-surface-menu: Canvas;
+      --aui-ink-primary: CanvasText;
+      --aui-ink-secondary: CanvasText;
+      --aui-ink-tertiary: CanvasText;
+      --aui-ink-muted: GrayText;
+      --aui-ink-link: LinkText;
+      --aui-ink-on-accent: HighlightText;
+      --aui-accent-solid: Highlight;
+      --aui-accent-brand: Highlight;
+      --aui-focus-ring: Highlight;
+      --aui-border-l1: ButtonBorder;
+      --aui-border-l2: ButtonBorder;
+      --aui-border-l3: ButtonBorder;
+      --aui-border-l4: CanvasText;
+      --aui-elevation-soft: none;
+      --aui-elevation-prominent: none;
+      --aui-elevation-panel: none;
+    }
+  }
+}

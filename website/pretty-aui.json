@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "target": "web-dom",
+  "lang": "ts",
+  "importMode": "vendor",
+  "vendorDir": "src/frontend/vendor/pretty-aui",
+  "uiDir": "src/frontend/ui",
+  "cssDir": "src/frontend/styles/aui"
+}

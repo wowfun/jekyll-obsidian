@@ -19,6 +19,7 @@ test("publishes independent theme and feature asset closures", async () => {
   );
 
   assert.equal(manifest.schema_version, 1);
+  assert.ok(!manifest.files.some(file => file.endsWith(".map")), "source maps stay private");
   assert.deepEqual(Object.keys(manifest.entries).sort(), [
     "docs",
     "minimal"
@@ -41,6 +42,7 @@ test("publishes independent theme and feature asset closures", async () => {
     assert.match(entry.favicon, new RegExp(`^favicon-${theme}-[A-Z0-9]+\\.svg$`));
     assert.deepEqual(entry.files.filter(file => /^favicon-.*\.svg$/.test(file)), [entry.favicon]);
     assert.ok(manifest.files.includes(entry.favicon));
+    assert.ok(entry.files.includes("pretty-aui-LICENSE.txt"));
     assert.deepEqual(entry.files, [...entry.files].sort());
     assert.ok(await closureBytes(entry.files) < 1_000_000, `${theme} core stays below 1 MB`);
     for (const lazy of ["archive-filters", "favorite-controls", "code-block-copy", "media-viewer"]) {

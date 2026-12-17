@@ -1,4 +1,24 @@
-@layer reset, tokens, base, composition, content, components, utilities;
+@layer reset, aui, tokens, base, composition, content, components, utilities;
+@import "./styles/aui/tokens.css";
+@import "./styles/aui/base.css";
+
+@layer tokens {
+  :root, body, .aui-root, [data-aui-resolved-theme] {
+    --aui-font-sans: var(--font-ui);
+    --aui-font-mono: var(--font-mono);
+    --aui-font-family-sans: var(--font-ui);
+    --aui-surface-base: var(--surface);
+    --aui-surface-module: var(--surface);
+    --aui-surface-layer-1: var(--frost);
+    --aui-ink-primary: var(--ink);
+    --aui-ink-tertiary: var(--graphite);
+    --aui-border-l2: var(--line);
+    --aui-border-l3: var(--line-strong);
+    --aui-accent-brand: var(--violet);
+    --aui-focus-ring: var(--violet);
+    --aui-scrim-modal: var(--overlay);
+  }
+}
 
 @layer reset {
   [hidden]:not([hidden="until-found"]) { display: none !important; }

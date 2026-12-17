@@ -17,6 +17,7 @@ class GemPackageTest < Minitest::Test
     assert File.file?(archive), "Run website/bin/test or ruby website/scripts/package.rb before package tests."
     spec = Gem::Package.new(archive).spec
     assert_includes spec.files, "website/assets/manifest.json"
+    assert_includes spec.files, "website/assets/pretty-aui-LICENSE.txt"
     assert_includes spec.files, "website/_includes/website/back-to-top.html"
     assert_includes spec.files, "LICENSE"
     refute spec.files.any? { |path| path.match?(%r{/(?:jekyll-obsidian-docs|test|tests|node_modules|vendor|src|\.jekyll-obsidian-cache)/}) }

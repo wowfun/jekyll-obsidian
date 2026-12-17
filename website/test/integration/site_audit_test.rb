@@ -12,6 +12,9 @@ class SiteAuditTest < Minitest::Test
       File.write(File.join(site, "index.html"), "<!doctype html><title>Garden</title>")
       File.write(File.join(site, "index.md"), "# Garden\n")
 
+      FileUtils.mkdir_p(File.join(site, "assets/website"))
+      File.write(File.join(site, "assets/website/pretty-aui-LICENSE.txt"), "MIT License")
+
       stdout, stderr, status = audit(site)
       assert status.success?, "#{stdout}\n#{stderr}"
       assert_includes stdout, "site audit: ok"

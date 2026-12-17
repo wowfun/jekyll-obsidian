@@ -13,6 +13,7 @@ MAX_BYTES = 1_073_741_824
 EXACT_FILES = %w[
   index.html 404.html feed.xml sitemap.xml
   assets/website/catalog.v1.json assets/website/graph.v1.json assets/website/search.v1.json
+  assets/website/pretty-aui-LICENSE.txt
   robots.txt site.webmanifest favicon.ico .nojekyll
 ].append(JekyllObsidian::RawHtmlManifest::PATH).freeze
 RAW_HTML_MANIFEST = JekyllObsidian::RawHtmlManifest::PATH

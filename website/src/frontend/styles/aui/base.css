@@ -1,0 +1,123 @@
+@layer aui.tokens, aui.base, aui.components;
+
+@layer aui.base {
+  .aui-root {
+    box-sizing: border-box;
+    font-family: var(--aui-font-sans);
+    font-size: var(--aui-content-font-size);
+    line-height: 1.5;
+    color: var(--aui-ink-primary);
+    accent-color: var(--aui-accent-brand);
+    caret-color: var(--aui-ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .aui-root :where(*, *::before, *::after) {
+    box-sizing: border-box;
+  }
+
+  :is(.aui-root, .aui-root *)[hidden]:not([hidden="until-found"]) {
+    display: none !important;
+  }
+
+  :root:not([data-aui-modality="pointer"])
+    .aui-root
+    :focus-visible:not([data-aui-focus-suppress]),
+  :root[data-aui-modality="keyboard"]
+    .aui-root
+    :focus-visible:not([data-aui-focus-suppress]) {
+    outline: 2px solid var(--aui-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .aui-root [data-aui-focus-suppress]:focus {
+    outline: none;
+  }
+
+  @supports (corner-shape: superellipse(1.5)) {
+    :where(
+      .aui-surface-rect,
+      .aui-session,
+      .aui-composer__shell,
+      .aui-interaction,
+      .aui-code-block,
+      .aui-popover,
+      .aui-menu,
+      dialog.aui-dialog,
+      .aui-hover-preview,
+      .aui-graph,
+      .aui-disclosure,
+      .aui-banner
+    ) {
+      corner-shape: superellipse(1.5);
+    }
+  }
+
+  .aui-root,
+  .aui-root
+    :where(
+      .aui-stream,
+      .aui-composer__textarea,
+      .aui-tool-block__header,
+      .aui-tool-block__viewport,
+      .aui-io-card__section,
+      .aui-popover,
+      .aui-dialog__body,
+      .aui-drawer__body,
+      .aui-hover-preview__body,
+      .aui-trajectory__viewport,
+      pre
+    ) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--aui-scrollbar-thumb) transparent;
+  }
+
+  .aui-root ::-webkit-scrollbar {
+    width: var(--aui-scrollbar-size);
+    height: var(--aui-scrollbar-size);
+  }
+
+  .aui-root ::-webkit-scrollbar-thumb {
+    background: var(--aui-scrollbar-thumb);
+    border-radius: var(--aui-radius-full);
+  }
+
+  @media (hover: hover) {
+    .aui-root ::-webkit-scrollbar-thumb:hover {
+      background: var(--aui-scrollbar-thumb-hover);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .aui-root :where(input, textarea, select) {
+      /* Keep the touch minimum across component font shorthands. */
+      font-size: max(16px, var(--aui-content-font-size)) !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root,
+    .aui-root,
+    [data-color-scheme],
+    [data-theme],
+    [data-aui-resolved-theme],
+    [data-aui-theme] {
+      --aui-duration-state-change: 0.01ms;
+      --aui-duration-surface-enter: 0.01ms;
+      --aui-duration-surface-exit: 0.01ms;
+    }
+  }
+
+  .aui-sr-only,
+  .aui-root .visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}

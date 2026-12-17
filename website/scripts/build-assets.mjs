@@ -61,10 +61,16 @@ const outputs = Object.entries(result.metafile.outputs)
   }))
   .sort((left, right) => left.outputPath.localeCompare(right.outputPath));
 
+const license = "pretty-aui-LICENSE.txt";
+const vendor = "src/frontend/vendor/pretty-aui";
+const notices = await Promise.all(["LICENSE", "THIRD_PARTY_LICENSES.txt"].map(file =>
+  readFile(path.join(projectRoot, vendor, file), "utf8")
+));
+await writeFile(path.join(staged.stagingDirectory, license), notices.join("\n"));
 const files = outputs
   .map(({ outputPath }) => path.relative(staged.stagingDirectory, outputPath).split(path.sep).join("/"))
   .filter((outputPath) => outputPath !== "manifest.json")
-  .sort();
+  .concat(license).sort();
 
 const outputByPath = new Map(outputs.map((output) => [output.outputPath, output]));
 
@@ -125,10 +131,37 @@ const featureSources = {
   mermaid: "src/frontend/mermaid.ts"
 };
 
+// Follow the installed entry points, including their hashed chunks. Shared
+// dependencies used by dialogs, scrollbars and the outline may load eagerly.
+function vendorClosure(entries) {
+  const modules = new Set(entries.map(entry => `${vendor}/${entry}.js`));
+  for (const file of modules) {
+    for (const dependency of result.metafile.inputs[file]?.imports ?? []) {
+      if (!dependency.external && dependency.kind !== "dynamic-import") modules.add(dependency.path);
+    }
+  }
+  return modules;
+}
+const lazyModules = vendorClosure(["wikilink/graph", "wikilink/preview", "core/focus"]);
+for (const shared of vendorClosure(["core/dom", "core/native-dialog", "core/scroll", "wikilink/outline"])) {
+  lazyModules.delete(shared);
+}
+for (const source of [...lazySources, ...Object.values(featureSources), "src/frontend/ui/relationship-graph.ts"]) {
+  lazyModules.add(source);
+}
+
 const entries = Object.fromEntries(
   Object.entries(themeSources).map(([theme, sources]) => {
     const entry = outputForEntryPoint(sources.entry);
     const favicon = outputForEntryPoint(`src/frontend/themes/favicon-${theme}.svg`);
+    for (const file of assetClosure([entry, colorSchemeBootstrap], { includeDynamicImports: false })) {
+      const { inputs } = outputByPath.get(path.join(staged.stagingDirectory, file)).metadata;
+      for (const [module, { bytesInOutput }] of Object.entries(inputs)) {
+        if (bytesInOutput && lazyModules.has(module)) {
+          throw new Error(`${theme} loads lazy module ${module} through ${file}`);
+        }
+      }
+    }
     const ownedEntries = sources.ownedEntries.map(outputForEntryPoint);
     const css = entry.metadata.cssBundle
       ? path.relative(staged.stagingDirectory, path.resolve(projectRoot, entry.metadata.cssBundle)).split(path.sep).join("/")
@@ -141,7 +174,7 @@ const entries = Object.fromEntries(
         color_scheme: colorSchemeBootstrapPath,
         favicon: path.basename(favicon.outputPath),
         ...(css ? { css } : {}),
-        files: assetClosure([entry, favicon, ...ownedEntries, ...lazyEntries, colorSchemeBootstrap], { includeDynamicImports: false })
+        files: assetClosure([entry, favicon, ...ownedEntries, ...lazyEntries, colorSchemeBootstrap], { includeDynamicImports: false }).concat(license).sort()
       }
     ];
   })
@@ -179,6 +212,7 @@ await staged.commit();
 // the gem's manifest contract. Count only statically imported JavaScript.
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const inputPaths = [...new Set([...Object.keys(result.metafile.inputs),
+  `${vendor}/LICENSE`, `${vendor}/THIRD_PARTY_LICENSES.txt`,
   "scripts/build-assets.mjs", "scripts/cache-boundary.mjs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json"
 ])].sort();
 const inputs = Object.fromEntries(await Promise.all(inputPaths.map(async file =>
