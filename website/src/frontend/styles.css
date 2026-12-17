@@ -1,6 +1,7 @@
 @layer reset, aui, tokens, base, composition, content, components, utilities;
 @import "./styles/aui/tokens.css";
 @import "./styles/aui/base.css";
+@import "./styles/aui/relationship-graph.css";
 
 @layer tokens {
   :root, body, .aui-root, [data-aui-resolved-theme] {
@@ -17,6 +18,9 @@
     --aui-accent-brand: var(--violet);
     --aui-focus-ring: var(--violet);
     --aui-scrim-modal: var(--overlay);
+    --aui-graph-embed: var(--teal);
+    --aui-graph-edge: var(--graphite);
+    --aui-graph-surface: var(--surface);
   }
 }
 
@@ -2233,10 +2237,15 @@
     gap: 0.55rem;
   }
 
-  .local-graph__hint {
+  .local-graph__hint,
+  .local-graph__limit {
     display: none;
     color: var(--graphite);
     font-size: 0.75rem;
+  }
+
+  .graph-view[data-graph-ready="true"] ~ .local-graph__limit {
+    display: block;
   }
 
   @media (any-pointer: fine) {
@@ -2259,22 +2268,29 @@
 
   .local-graph__actions button {
     display: grid;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
-    padding: 0.28rem;
-    border: 1px solid transparent;
-    border-radius: 0.3rem;
+    inline-size: var(--aui-space-control-md);
+    block-size: var(--aui-space-control-md);
+    padding: 0;
+    border-radius: var(--aui-radius-sm);
     background: transparent;
-    color: var(--ink);
+    color: var(--aui-ink-primary);
     cursor: pointer;
     place-items: center;
   }
 
-  .local-graph__actions button:hover,
-  .local-graph__actions button:focus-visible {
-    border-color: var(--line-strong);
-    background: var(--frost);
-    color: var(--ink);
+  @media (hover: hover) {
+    .local-graph__actions button:hover,
+    .website-dialog__close:hover {
+      background: var(--aui-interactive-hover);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .local-graph__actions button,
+    .website-dialog__close {
+      min-inline-size: var(--aui-space-touch-min);
+      min-block-size: var(--aui-space-touch-min);
+    }
   }
 
   .local-graph__actions svg {
@@ -2297,94 +2313,37 @@
     min-inline-size: 0;
   }
 
-  .graph-canvas {
-    block-size: 100%;
+  .graph-view .aui-graph__stage {
     min-block-size: 0;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--surface);
+    border: var(--aui-border-hairline) solid var(--aui-border-l2);
+    border-radius: var(--aui-radius-md);
+    background: var(--aui-graph-surface);
     overflow: hidden;
-    touch-action: none;
   }
 
   .graph-view--compact {
     display: grid;
     block-size: 220px;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background: var(--surface);
+    border: var(--aui-border-hairline) solid var(--aui-border-l2);
+    border-radius: var(--aui-radius-md);
+    background: var(--aui-graph-surface);
     grid-template-rows: minmax(0, 1fr) auto;
     overflow: hidden;
   }
 
-  .graph-view--compact .graph-canvas {
+  .graph-view--compact .aui-graph__stage {
     border: 0;
     border-radius: 0;
-    touch-action: pan-y;
   }
 
   .graph-view--expanded,
   .graph-view--global {
+    display: block;
     block-size: 100%;
     min-block-size: 480px;
-  }
-
-  .graph-canvas svg {
-    inline-size: 100%;
-    block-size: 100%;
-    cursor: grab;
-  }
-
-  .graph-canvas svg:active {
-    cursor: grabbing;
-  }
-
-  .graph-edge {
-    stroke: color-mix(in srgb, var(--graphite) 52%, transparent);
-  }
-
-  .graph-edge--embed {
-    stroke: var(--teal);
-    stroke-dasharray: 4 4;
-  }
-
-  .graph-node {
-    cursor: pointer;
-    transition: opacity 140ms ease;
-  }
-
-  .graph-node circle {
-    fill: var(--violet-soft);
-    stroke: none;
-  }
-
-  .graph-node:hover circle,
-  .graph-node:focus-visible circle {
-    fill: var(--violet);
-  }
-
-  .graph-node:focus-visible circle {
-    filter: drop-shadow(0 0 3px var(--violet));
-  }
-
-  .graph-node--current text {
-    font-weight: 720;
-  }
-
-  .graph-node--dimmed,
-  .graph-edge--dimmed {
-    opacity: 0.14;
-  }
-
-  .graph-node text {
-    pointer-events: none;
-    fill: var(--ink);
-    font-family: var(--font-ui);
-    font-size: 11px;
-    paint-order: stroke;
-    stroke: var(--surface);
-    stroke-width: 3px;
-    stroke-linejoin: round;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
 
   .graph-status {
@@ -2396,10 +2355,6 @@
     color: var(--graphite);
     font-size: 0.75rem;
     pointer-events: none;
-  }
-
-  .graph-view[data-graph-dense="true"] .graph-node:not(.graph-node--labelled, .graph-node--current, :hover, :focus) text {
-    opacity: 0;
   }
 
   .graph-view--compact .graph-status {
@@ -2675,6 +2630,8 @@
     display: none !important;
   }
 
+  html[data-graph-error="true"] .local-graph__actions,
+  html[data-graph-error="true"] .graph-view,
   .no-js .local-graph__actions,
   .no-js .graph-view {
     display: none;
@@ -2876,7 +2833,6 @@
     scroll-behavior: auto !important;
   }
 
-  .graph-node,
   .page-actions__menu > summary svg,
   .mermaid-diagram *,
   .mermaid-diagram *::before,

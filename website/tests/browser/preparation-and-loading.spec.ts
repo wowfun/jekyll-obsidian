@@ -182,7 +182,7 @@ for (const theme of ["minimal", "docs"]) {
     const view = panel.locator('[data-graph-view]');
     await expect(view).toHaveAttribute('data-graph-ready', 'true');
     expect(await body.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
-    const bounds = (await view.locator('svg').boundingBox())!;
+    const bounds = (await view.locator('canvas').boundingBox())!;
     const client = await context.newCDPSession(page);
     const point = { x: bounds.x + 25, y: bounds.y + bounds.height - 25 };
     try {
@@ -207,7 +207,7 @@ for (const theme of ["minimal", "docs"]) {
     await expect(expanded).toHaveAttribute('data-graph-ready', 'true');
     const client = await context.newCDPSession(page);
     try {
-      const box = (await expanded.locator('svg').boundingBox())!;
+      const box = (await expanded.locator('canvas').boundingBox())!;
       const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       const fingers = (distance: number) => [
         { id: 1, x: center.x - distance, y: center.y },
@@ -244,6 +244,7 @@ for (const theme of ["minimal", "docs"]) {
     const context = page.locator('[data-context-panel]');
     if (await context.isHidden()) await page.getByRole('button', { name: 'Context', exact: true }).click();
     await expect(context.locator('.local-graph__hint')).toBeHidden();
+    await expect(context.locator('[data-graph-open=global]')).toBeHidden();
     await expect(context.locator('[data-graph-fallback]')).toBeVisible();
   });
 
@@ -252,20 +253,20 @@ for (const theme of ["minimal", "docs"]) {
     await page.goto(`${root}/docs/one/`);
     const view = page.locator("[data-context-panel] [data-graph-view]");
     await expect(view).toHaveAttribute("data-graph-ready", "true");
-    const svg = view.locator("svg");
-    await svg.hover();
+    const stage = view.locator(".aui-graph__stage");
+    await stage.hover();
     await page.mouse.wheel(0, 200);
     await expect(view).toHaveAttribute("data-graph-scale", "1");
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
     await page.evaluate(() => scrollTo(0, 0));
-    await svg.hover();
+    await stage.hover();
     await page.keyboard.down("Control");
     await page.mouse.wheel(0, -120);
     await page.keyboard.up("Control");
     await expect.poll(async () => Number(await view.getAttribute("data-graph-scale"))).toBeGreaterThan(1);
     await page.locator('[data-context-panel] [data-graph-open="local"]').click();
     const expanded = page.locator('[data-graph-dialog-view="local"]');
-    await expanded.locator("svg").hover();
+    await expanded.locator(".aui-graph__stage").hover();
     await page.mouse.wheel(0, -120);
     await expect.poll(async () => Number(await expanded.getAttribute("data-graph-scale"))).toBeGreaterThan(1);
   });

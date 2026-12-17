@@ -2,13 +2,21 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+function globalGraph(title: string): Response {
+  return Response.json({
+    schema_version: 1,
+    nodes: [{ id: "a", title, url: "/a/", degree: 0 }],
+    edges: [],
+  });
+}
+
 function graphMarkup(): string {
   return `
     <meta name="website:graph" content="/assets/website/graph.v1.json">
     <section data-local-graph-section>
       <button data-graph-open="global">Global</button>
       <button data-graph-open="local">Local</button>
-      <div data-graph-view data-graph-mode="compact" data-current-note-id="a"><p data-graph-status></p></div>
+      <div data-graph-view data-graph-too-large="请使用下方的笔记链接。" data-graph-mode="compact" data-current-note-id="a"><p data-graph-status></p></div>
       <template data-local-graph-data>
         <i data-graph-node data-node-id="a" data-node-title="Alpha" data-node-url="/a/" data-node-degree="1"></i>
         <i data-graph-node data-node-id="b" data-node-title="Beta" data-node-url="/b/" data-node-degree="9"></i>
@@ -21,22 +29,34 @@ function graphMarkup(): string {
 }
 
 describe("interactive graphs", () => {
-  it("uses native links with one graph Tab stop and no inert current-node stop", async () => {
+  it("includes the current note in arrow navigation with one graph Tab stop", async () => {
     const { initialiseGraphs } = await import('../../src/frontend/graph');
     initialiseGraphs();
     const view = document.querySelector('[data-graph-view]')!;
-    expect(view.querySelectorAll('.graph-node[tabindex="0"]')).toHaveLength(1);
-    expect(view.querySelector('.graph-node--current')?.getAttribute('tabindex')).toBe('-1');
-    expect(view.querySelector('.graph-node:not(.graph-node--current)')?.getAttribute('href')).toBe('/b/');
+    expect(view.querySelectorAll('.aui-graph__node-link[tabindex="0"]')).toHaveLength(1);
+    expect(view.querySelector<HTMLElement>('[aria-current="page"]')?.tabIndex).toBe(-1);
+    expect(view.querySelector('[role="group"][aria-current="page"]')?.getAttribute('aria-label')).toMatch(/Alpha/);
+    const link = view.querySelector<HTMLAnchorElement>('a.aui-graph__node-link:not([aria-current])')!;
+    expect(link.getAttribute('href')).toBe('/b/');
+    expect(link.draggable).toBe(false);
+    link.focus();
+    link.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(view.querySelector('[aria-current="page"]'));
+    expect(view.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+    // Native modified click is NOT intercepted by drag suppression
+    const ctrlClick = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    link.dispatchEvent(ctrlClick);
+    expect(ctrlClick.defaultPrevented).toBe(false);
   });
 
-  it("rejects oversized embedded local graphs before creating SVG or simulations", async () => {
+  it("rejects oversized embedded local graphs before creating a canvas or simulations", async () => {
     const template = document.querySelector<HTMLTemplateElement>('[data-local-graph-data]')!;
     for (let i = 0; i < 1_000; i++) template.content.append(template.content.firstElementChild!.cloneNode(true));
     const { initialiseGraphs } = await import('../../src/frontend/graph');
     initialiseGraphs();
-    expect(document.querySelector('[data-graph-view] svg')).toBeNull();
-    expect(document.querySelector('[data-graph-view]')?.getAttribute('data-graph-error')).toBe('true');
+    expect(document.querySelector('[data-graph-view] canvas')).toBeNull();
+    expect(document.querySelector('[data-graph-view] [data-graph-status]')?.textContent).toBe("请使用下方的笔记链接。");
+    expect(document.querySelector('[data-graph-view]')?.getAttribute('data-graph-bounded-fallback')).toBe('true');
   });
   beforeEach(async () => {
     vi.resetModules();
@@ -47,11 +67,6 @@ describe("interactive graphs", () => {
       configurable: true,
       value: () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })
     });
-    SVGSVGElement.prototype.createSVGPoint = () => ({
-      x: 0,
-      y: 0,
-      matrixTransform() { return this; }
-    } as DOMPoint);
     HTMLDialogElement.prototype.showModal = function showModal() { this.open = true; };
     HTMLDialogElement.prototype.close = function close() {
       this.open = false;
@@ -68,7 +83,7 @@ describe("interactive graphs", () => {
     vi.unstubAllGlobals();
   });
 
-  it("pauses hidden or offscreen simulations and measures labels outside the tick loop", async () => {
+  it("pauses hidden or offscreen simulations and paints the focused title last", async () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
     let intersect!: (entries: Array<{ isIntersecting: boolean }>) => void;
     const disconnect = vi.fn();
@@ -76,8 +91,13 @@ describe("interactive graphs", () => {
       constructor(callback: typeof intersect) { intersect = callback; }
       observe() {} disconnect = disconnect;
     });
-    const measure = vi.fn(() => 30);
-    Object.defineProperty(SVGElement.prototype, 'getComputedTextLength', { configurable: true, value: measure });
+    const fillText = vi.fn();
+    const noop = () => {};
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillText, setTransform: noop, clearRect: noop, save: noop, restore: noop,
+      setLineDash: noop, beginPath: noop, moveTo: noop, lineTo: noop, stroke: noop,
+      arc: noop, fill: noop, strokeText: noop,
+    } as unknown as CanvasRenderingContext2D);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const { initialiseGraphs } = await import('../../src/frontend/graph');
     initialiseGraphs();
@@ -85,10 +105,9 @@ describe("interactive graphs", () => {
     expect(view.dataset.graphPaused).toBe('true');
     intersect([{ isIntersecting: true }]);
     expect(view.dataset.graphPaused).toBe('false');
-    await new Promise(resolve => setTimeout(resolve, 100));
-    const measured = measure.mock.calls.length;
-    await new Promise(resolve => setTimeout(resolve, 100));
-    expect(measure).toHaveBeenCalledTimes(measured);
+    fillText.mockClear();
+    view.querySelector<HTMLAnchorElement>('a[data-roving-item]')!.focus();
+    await vi.waitFor(() => expect(fillText.mock.calls.slice(-2).map(call => call[0])).toEqual(['Alpha', 'Beta']));
     hidden.mockReturnValue(true); document.dispatchEvent(new Event('visibilitychange'));
     expect(view.dataset.graphPaused).toBe('true');
     hidden.mockReturnValue(false); document.dispatchEvent(new Event('visibilitychange'));
@@ -97,20 +116,19 @@ describe("interactive graphs", () => {
     expect(view.dataset.graphPaused).toBe('true');
     window.dispatchEvent(new Event('pagehide'));
     expect(disconnect).toHaveBeenCalledOnce();
-    Reflect.deleteProperty(SVGElement.prototype, 'getComputedTextLength');
   });
 
-  it("renders local data immediately, keeps the current note centred, and sizes area by global degree", async () => {
+  it("renders local data immediately, keeps the current note centred, and exposes global degree to keyboard users", async () => {
     const { initialiseGraphs } = await import("../../src/frontend/graph");
     initialiseGraphs();
 
     const view = document.querySelector<HTMLElement>("[data-graph-view]")!;
-    const nodes = [...view.querySelectorAll<SVGGElement>(".graph-node")];
+    const nodes = [...view.querySelectorAll<HTMLElement>(".aui-graph__node-link")];
     expect(nodes).toHaveLength(2);
-    expect(nodes[0]?.classList.contains("graph-node--current")).toBe(true);
-    expect(nodes[0]?.getAttribute("transform")).toBe("translate(160,120)");
-    const radii = nodes.map((node) => Number(node.querySelector("circle")?.getAttribute("r")));
-    expect(radii[1]).toBeGreaterThan(radii[0]!);
+    expect(nodes[0]?.getAttribute("aria-current")).toBe("page");
+    expect(nodes[0]?.style.left).toBe("160px");
+    expect(nodes[0]?.style.top).toBe("120px");
+    expect(nodes[1]?.getAttribute("aria-label")).toMatch(/Beta.*9/);
     expect(Number(view.dataset.graphScale)).toBe(1);
   });
 
@@ -122,7 +140,7 @@ describe("interactive graphs", () => {
     await Promise.resolve();
 
     expect(document.querySelector<HTMLDialogElement>('[data-dialog="graph-local"]')!.open).toBe(true);
-    expect(document.querySelectorAll('[data-graph-dialog-view="local"] .graph-node')).toHaveLength(2);
+    expect(document.querySelectorAll('[data-graph-dialog-view="local"] .aui-graph__node-link')).toHaveLength(2);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -139,74 +157,106 @@ describe("interactive graphs", () => {
     initialiseGraphs();
 
     document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
-    await vi.waitFor(() => expect(document.querySelectorAll('[data-graph-dialog-view="global"] .graph-node')).toHaveLength(2));
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-graph-dialog-view="global"] .aui-graph__node-link')).toHaveLength(2));
     document.querySelector<HTMLDialogElement>('[data-dialog="graph-global"]')!.close();
     document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
-    await vi.waitFor(() => expect(document.querySelectorAll('[data-graph-dialog-view="global"] .graph-node')).toHaveLength(2));
+    await vi.waitFor(() => expect(document.querySelectorAll('[data-graph-dialog-view="global"] .aui-graph__node-link')).toHaveLength(2));
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("does not start a complete-graph simulation after its dialog closes during loading", async () => {
-    let finishRequest!: (response: Response) => void;
-    const fetchMock = vi.spyOn(window, "fetch").mockImplementation(() => new Promise((resolve) => {
-      finishRequest = resolve;
+  it("aborts obsolete requests and ignores late responses after reopening or navigation", async () => {
+    const requests: { signal: AbortSignal; resolve: (response: Response) => void }[] = [];
+    vi.spyOn(window, "fetch").mockImplementation((_url, options) => new Promise((resolve) => {
+      requests.push({ signal: options!.signal!, resolve });
     }));
     const { initialiseGraphs } = await import("../../src/frontend/graph");
-    initialiseGraphs();
-
-    document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
-    const dialog = document.querySelector<HTMLDialogElement>('[data-dialog="graph-global"]')!;
-    const view = dialog.querySelector<HTMLElement>('[data-graph-dialog-view="global"]')!;
-    dialog.close();
-    finishRequest(new Response(JSON.stringify({
-      schema_version: 1,
-      nodes: [{ id: "a", title: "Alpha", url: "/a/", degree: 0 }],
-      edges: []
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(view.querySelector("svg")).toBeNull();
-    document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
-    await vi.waitFor(() => expect(view.querySelectorAll(".graph-node")).toHaveLength(1));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders only the latest open generation when a complete-graph request is shared", async () => {
-    let finishRequest!: (response: Response) => void;
-    vi.spyOn(window, "fetch").mockImplementation(() => new Promise((resolve) => {
-      finishRequest = resolve;
-    }));
-    const { initialiseGraphs } = await import("../../src/frontend/graph");
-    initialiseGraphs();
-
+    const dispose = initialiseGraphs();
     const opener = document.querySelector<HTMLElement>('[data-graph-open="global"]')!;
     const dialog = document.querySelector<HTMLDialogElement>('[data-dialog="graph-global"]')!;
-    const view = dialog.querySelector<HTMLElement>('[data-graph-dialog-view="global"]')!;
-    let canvasInsertions = 0;
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        canvasInsertions += [...record.addedNodes].filter(
-          (node) => node instanceof HTMLElement && node.matches("[data-graph-canvas]")
-        ).length;
-      }
-    });
-    observer.observe(view, { childList: true });
-
+    const view = dialog.querySelector<HTMLElement>("[data-graph-dialog-view]")!;
     opener.click();
     dialog.close();
+    expect(requests[0]!.signal.aborted).toBe(true);
     opener.click();
-    finishRequest(new Response(JSON.stringify({
-      schema_version: 1,
-      nodes: [{ id: "a", title: "Alpha", url: "/a/", degree: 0 }],
-      edges: []
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
-    await vi.waitFor(() => expect(view.dataset.graphReady).toBe("true"));
-    await Promise.resolve();
-    observer.disconnect();
+    requests[1]!.resolve(globalGraph("New"));
+    await vi.waitFor(() => expect(view.querySelector("[title=New]")).not.toBeNull());
+    requests[0]!.resolve(globalGraph("Stale"));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(view.querySelector("[title=Stale]")).toBeNull();
+    expect(view.querySelectorAll("canvas")).toHaveLength(1);
+    dialog.close();
+    document.querySelector<HTMLMetaElement>('[name="website:graph"]')!.content = "/zh/graph.json";
+    opener.click();
+    dispose();
+    expect(requests[2]!.signal.aborted).toBe(true);
+    requests[2]!.resolve(globalGraph("Disposed"));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(view.querySelector("canvas")).toBeNull();
+  });
 
-    expect(canvasInsertions).toBe(1);
+  it("keeps a malformed local graph separate from global loading, retries and page caches", async () => {
+    const fetchMock = vi.spyOn(window, "fetch")
+      .mockResolvedValueOnce(globalGraph("English"))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(globalGraph("Chinese"))
+      .mockResolvedValueOnce(globalGraph("Updated"));
+    const { initialiseGraphs } = await import("../../src/frontend/graph");
+    initialiseGraphs();
+    const compact = document.querySelector<HTMLElement>("[data-graph-view]")!;
+    expect(compact.querySelector("canvas")).not.toBeNull();
+    document.querySelector<HTMLTemplateElement>("template")!.content.querySelector("[data-graph-edge]")!
+      .setAttribute("data-edge-target", "missing");
+    compact.dataset.graphUnavailable = "局部图不可用";
+    initialiseGraphs();
+    expect(compact.textContent).toBe("局部图不可用");
+    expect(compact.querySelector("canvas")).toBeNull();
+    expect(document.querySelector<HTMLElement>('[data-graph-open="local"]')!.hidden).toBe(true);
+    const opener = document.querySelector<HTMLElement>('[data-graph-open="global"]')!;
+    const dialog = document.querySelector<HTMLDialogElement>('[data-dialog="graph-global"]')!;
+    const view = dialog.querySelector<HTMLElement>("[data-graph-dialog-view]")!;
+    view.dataset.graphUnavailable = "加载失败";
+    view.querySelector("p")!.textContent = "加载中";
+    opener.click();
+    await vi.waitFor(() => expect(view.querySelector("[title=English]")).not.toBeNull());
+    dialog.close();
+    document.querySelector<HTMLMetaElement>('[name="website:graph"]')!.content = "/zh/graph.json";
+    opener.click();
+    await vi.waitFor(() => expect(view.textContent).toBe("加载失败"));
+    expect(view.querySelector("canvas")).toBeNull();
+    expect(view.dataset.graphReady).toBeUndefined();
+    dialog.close();
+    opener.click();
+    expect(view.textContent).toBe("加载中");
+    await vi.waitFor(() => expect(view.querySelector("[title=Chinese]")).not.toBeNull());
+    expect(view.dataset.graphError).toBeUndefined();
+    dialog.close();
+    initialiseGraphs();
+    opener.click();
+    await vi.waitFor(() => expect(view.querySelector("[title=Updated]")).not.toBeNull());
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps the new graph live when an earlier close event arrives after reopening", async () => {
+    const { initialiseGraphs } = await import("../../src/frontend/graph");
+    const { closeWebsiteDialog } = await import("../../src/frontend/dialogs");
+    initialiseGraphs();
+    const opener = document.querySelector<HTMLElement>('[data-graph-open="local"]')!;
+    const dialog = document.querySelector<HTMLDialogElement>('[data-dialog="graph-local"]')!;
+    dialog.close = () => {
+      dialog.open = false;
+      queueMicrotask(() => dialog.dispatchEvent(new Event("close")));
+    };
+    opener.click();
+    closeWebsiteDialog("graph-local");
+    opener.click();
+    await Promise.resolve();
+
+    const view = dialog.querySelector<HTMLElement>("[data-graph-dialog-view]")!;
+    expect(dialog.open).toBe(true);
+    expect(view.querySelector("canvas")).not.toBeNull();
+    view.querySelector("canvas")!.dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true }));
+    expect(Number(view.dataset.graphScale)).toBeGreaterThan(1);
   });
 
   it("uses a bounded fallback for an oversized complete graph", async () => {
@@ -230,7 +280,7 @@ describe("interactive graphs", () => {
       .toBe("Complete graph is too large to render interactively."));
 
     expect(view.querySelector("[data-graph-canvas]")).toBeNull();
-    expect(view.querySelectorAll(".graph-node")).toHaveLength(0);
+    expect(view.querySelectorAll(".aui-graph__node-link")).toHaveLength(0);
   });
 
   it("keeps graph controllers live across a persisted pagehide", async () => {
@@ -244,7 +294,7 @@ describe("interactive graphs", () => {
     Object.defineProperty(pageshow, "persisted", { value: true });
     window.dispatchEvent(pageshow);
 
-    expect(compact.dataset.graphDisposed).toBe("false");
+    expect(compact.querySelector("canvas")).not.toBeNull();
     document.querySelector<HTMLElement>('[data-graph-open="local"]')!.click();
     expect(document.querySelector<HTMLDialogElement>('[data-dialog="graph-local"]')!.open).toBe(true);
   });
@@ -253,7 +303,7 @@ describe("interactive graphs", () => {
     const { initialiseGraphs } = await import("../../src/frontend/graph");
     initialiseGraphs();
     const view = document.querySelector<HTMLElement>("[data-graph-view]")!;
-    const svg = view.querySelector<SVGSVGElement>("svg")!;
+    const svg = view.querySelector<HTMLCanvasElement>("canvas")!;
     const ordinary = new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true });
     svg.dispatchEvent(ordinary);
     expect(ordinary.defaultPrevented).toBe(false);
@@ -266,7 +316,7 @@ describe("interactive graphs", () => {
     expect(Number(view.dataset.graphScale)).toBeGreaterThan(1);
   });
 
-  it.each(['svg', '.graph-node:not(.graph-node--current)'])("lets compact touch gestures over %s scroll the page", async (selector) => {
+  it.each(['canvas', 'a.aui-graph__node-link:not([aria-current])'])("lets compact touch gestures over %s scroll the page", async (selector) => {
     vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(1);
     const { initialiseGraphs } = await import("../../src/frontend/graph");
     initialiseGraphs();
@@ -287,14 +337,16 @@ describe("interactive graphs", () => {
     initialiseGraphs();
     document.querySelector<HTMLElement>('[data-graph-open="local"]')!.click();
     const view = document.querySelector<HTMLElement>('[data-graph-dialog-view="local"]')!;
-    const svg = view.querySelector<SVGSVGElement>("svg")!;
+    const svg = view.querySelector<HTMLCanvasElement>("canvas")!;
     const wheel = new WheelEvent("wheel", { deltaY: -120, clientX: 100, clientY: 100, bubbles: true, cancelable: true });
     svg.dispatchEvent(wheel);
     expect(wheel.defaultPrevented).toBe(true);
     expect(Number(view.dataset.graphScale)).toBeGreaterThan(1);
 
     document.querySelector<HTMLDialogElement>('[data-dialog="graph-local"]')!.close();
-    expect(view.dataset.graphDisposed).toBe("true");
+    expect(view.querySelector("[data-graph-stage]")).toBeNull();
+    expect(view.dataset.graphReady).toBeUndefined();
+    expect(view.dataset.graphScale).toBeUndefined();
   });
 
   it("keeps the server-rendered linked-note fallback when local data is invalid", async () => {

@@ -1,0 +1,83 @@
+@layer aui.tokens, aui.base, aui.components;
+
+@layer aui.components {
+  .aui-graph {
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(210px, 1fr) auto;
+    inline-size: 100%;
+    background: var(--aui-surface-layer-1);
+    border: 1px solid var(--aui-border-l2);
+    border-radius: var(--aui-radius-md);
+    overflow: hidden;
+  }
+
+  .aui-graph[data-graph-mode="expanded"],
+  .aui-graph[data-graph-mode="global"] {
+    grid-template-rows: minmax(440px, 1fr) auto;
+  }
+
+  .aui-graph__stage {
+    position: relative;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .aui-graph__canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  .aui-graph__canvas:active {
+    cursor: grabbing;
+  }
+
+  .aui-graph[data-graph-mode="expanded"] .aui-graph__canvas,
+  .aui-graph[data-graph-mode="global"] .aui-graph__canvas {
+    touch-action: none;
+  }
+
+  .aui-graph__overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .aui-graph__node-link {
+    position: absolute;
+    display: block;
+    inline-size: 20px;
+    block-size: 20px;
+    transform: translate(-50%, -50%);
+    border-radius: var(--aui-radius-full);
+    pointer-events: auto;
+    cursor: pointer;
+    color: transparent;
+    background: transparent;
+    touch-action: pan-y;
+  }
+
+  .aui-graph[data-graph-mode="expanded"] .aui-graph__node-link,
+  .aui-graph[data-graph-mode="global"] .aui-graph__node-link {
+    touch-action: none;
+  }
+
+  .aui-graph__node-link[aria-current="page"] {
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .aui-graph__node-link[aria-current="page"]:active {
+    cursor: grabbing;
+  }
+
+  .aui-graph__status {
+    margin: 0;
+    padding: var(--aui-space-2) var(--aui-space-3);
+    font-size: var(--aui-font-ui-xs-size);
+    color: var(--aui-ink-tertiary);
+  }
+}

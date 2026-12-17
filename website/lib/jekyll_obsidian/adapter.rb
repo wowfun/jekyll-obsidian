@@ -138,6 +138,7 @@ module JekyllObsidian
       begin
         site.data["website_feed_available"] = result.generated_files.any? { |output| output.route == "/feed.xml" }
         site.data.merge!(result.site_data)
+        site.data["website_message_defaults"] = LocalizedCompiler::MESSAGE_DEFAULTS
         pages, projected_files = generated_objects(site, result, staging_root)
         app_assets = app_asset_objects(site, layout:, theme: result.theme, features: result.features)
         preflight_collisions(site, pages, projected_files + app_assets)

@@ -18,10 +18,10 @@ import { BEFORE_PAGE_CHANGE_EVENT, PAGE_CHANGE_EVENT } from "./page-navigation-e
 
 let pageFeatureGeneration = 0;
 let cleanupPageFeatures: () => void = () => {};
-let graphModule: Promise<typeof import("./graph")> | null = null;
 
 function initialisePageFeatures(): void {
   const generation = ++pageFeatureGeneration;
+  delete document.documentElement.dataset.graphError;
   try { cleanupPageFeatures(); } catch (error) { console.error(error); }
   const cleanups: (() => void)[] = [];
   cleanupPageFeatures = () => disposeAll(cleanups);
@@ -116,19 +116,12 @@ function initialisePageFeatures(): void {
       })
       .catch(() => {});
   }
-
-  if (document.querySelector("[data-local-graph-section]")) graphModule ??= import("./graph");
-  if (graphModule) {
-    const pending = graphModule;
-    void pending
+  if (document.querySelector("[data-local-graph-section]")) {
+    void import("./graph")
       .then(({ initialiseGraphs }) => {
-        if (generation === pageFeatureGeneration) {
-          initialiseGraphs();
-          delete document.documentElement.dataset.graphError;
-        }
+        if (generation === pageFeatureGeneration) cleanups.push(initialiseGraphs());
       })
       .catch(() => {
-        if (graphModule === pending) graphModule = null;
         if (generation === pageFeatureGeneration) document.documentElement.dataset.graphError = "true";
       });
   }

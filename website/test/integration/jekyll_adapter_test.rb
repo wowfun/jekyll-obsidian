@@ -562,6 +562,13 @@ class JekyllAdapterTest < Minitest::Test
       assert_includes connected, "data-local-graph-section", theme
       assert_includes connected, 'data-dialog="graph-global"', theme
       assert_includes connected, 'data-dialog="graph-local"', theme
+      document = Nokogiri::HTML5(connected)
+      assert_equal 3, document.css("[data-graph-status]").size
+      messages = JekyllObsidian::LocalizedCompiler::MESSAGE_DEFAULTS
+      document.css("[data-graph-status]").each do |status|
+        assert_equal messages.fetch("graph_loading"), status.text, theme
+        assert_equal messages.fetch("graph_unavailable"), status.parent["data-graph-unavailable"], theme
+      end
     end
   end
 

@@ -1,3 +1,4 @@
+import { graphGeometry, observeGraphPaint } from "./graph-paint";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PAGE_CHANGE_EVENT } from "../../src/frontend/page-navigation-events";
@@ -1826,6 +1827,7 @@ test("compact Portfolio graphs keep node labels clear of their live status", asy
   if (testInfo.project.name === "mobile-chromium") {
     await page.setViewportSize({ width: 320, height: 900 });
   }
+  await observeGraphPaint(page);
   await page.goto(importedSite("minimal", "/portfolio/jekyll-obsidian/"));
 
   let view = page.locator("[data-context-panel] [data-graph-view]");
@@ -1837,49 +1839,7 @@ test("compact Portfolio graphs keep node labels clear of their live status", asy
   await expect(view).toHaveAttribute("data-graph-ready", "true");
 
   const assertLabelsClearStatus = async () => {
-    await page.waitForTimeout(400);
-    const geometry = await view.evaluate((container) => {
-      const status = container.querySelector<HTMLElement>("[data-graph-status]");
-      const labels = [...container.querySelectorAll<SVGTextElement>(".graph-node text")].filter(label => getComputedStyle(label).visibility !== 'hidden' && getComputedStyle(label).opacity !== '0');
-      const canvas = container.querySelector<HTMLElement>("[data-graph-canvas]");
-      const svg = canvas?.querySelector<SVGSVGElement>("svg");
-      if (!status || !canvas || !svg) {
-        return { labelCount: labels.length, overlaps: ["missing graph surface"], surface: null };
-      }
-      const statusRect = status.getBoundingClientRect();
-      const canvasRect = canvas.getBoundingClientRect();
-      const overlaps = labels.filter((label) => {
-        const labelRect = label.getBoundingClientRect();
-        return labelRect.left < statusRect.right && labelRect.right > statusRect.left &&
-          labelRect.top < statusRect.bottom && labelRect.bottom > statusRect.top;
-      }).map((label) => label.textContent || "untitled node");
-      const clipped = labels.filter((label) => {
-        const labelRect = label.getBoundingClientRect();
-        return labelRect.left < canvasRect.left || labelRect.right > canvasRect.right ||
-          labelRect.top < canvasRect.top || labelRect.bottom > canvasRect.bottom;
-      }).map((label) => label.textContent || "untitled node");
-      return {
-        labelCount: labels.length,
-        overlaps,
-        clipped,
-        neighbourAnchors: labels.filter((label) =>
-          !label.closest(".graph-node")?.classList.contains("graph-node--current")
-        ).map((label) => label.getAttribute("text-anchor")),
-        surface: {
-          canvasWidth: canvas.clientWidth,
-          canvasHeight: canvas.clientHeight,
-          viewBoxWidth: svg.viewBox.baseVal.width,
-          viewBoxHeight: svg.viewBox.baseVal.height
-        }
-      };
-    });
-    expect(geometry.labelCount).toBe(3);
-    expect(geometry.overlaps).toEqual([]);
-    expect(geometry.clipped).toEqual([]);
-    expect(geometry.neighbourAnchors).toEqual(["middle", "middle"]);
-    expect(geometry.surface).not.toBeNull();
-    expect(geometry.surface!.viewBoxWidth).toBeCloseTo(geometry.surface!.canvasWidth, 0);
-    expect(geometry.surface!.viewBoxHeight).toBeCloseTo(geometry.surface!.canvasHeight, 0);
+    await expect.poll(() => graphGeometry(view)).toMatchObject({count:3, allBelowNodes:true, statusClear:true, resolutionMatches:true});
   };
 
   await assertLabelsClearStatus();
@@ -1890,14 +1850,15 @@ test("compact Portfolio graphs keep node labels clear of their live status", asy
     await page.getByRole("button", { name: "Expand local graph" }).click();
     const expanded = page.locator('dialog[data-dialog="graph-local"] [data-graph-dialog-view="local"]');
     await expect(expanded).toHaveAttribute("data-graph-ready", "true");
-    await expect(expanded.locator(".graph-node")).toHaveCount(3);
+    await expect(expanded.locator(".aui-graph__node-link")).toHaveCount(3);
     expect((await expanded.boundingBox())!.height).toBeGreaterThanOrEqual(480);
   }
 });
 
-test("desktop compact graphs keep every visible label separate and inside the canvas", async ({ page }, testInfo) => {
+test("compact and expanded graphs paint every full title below its node", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "desktop compact graph assertion");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await observeGraphPaint(page);
   await page.goto(site("minimal", "/docs/Getting%20Started/"));
   await page.evaluate(() => document.fonts.ready);
 
@@ -1910,57 +1871,31 @@ test("desktop compact graphs keep every visible label separate and inside the ca
 
   for (const direction of ["ltr", "rtl"] as const) {
     await page.locator("html").evaluate((root, value) => { root.setAttribute("dir", value); }, direction);
-    const geometry = await view.evaluate((container) => {
-      const canvas = container.querySelector<HTMLElement>("[data-graph-canvas]");
-      const status = container.querySelector<HTMLElement>("[data-graph-status]");
-      const labels = [...container.querySelectorAll<SVGTextElement>(".graph-node text")].filter(label => getComputedStyle(label).visibility !== 'hidden' && getComputedStyle(label).opacity !== '0');
-      if (!canvas || !status) {
-        return { labelCount: labels.length, clipped: ["missing graph surface"], intersections: [], statusIntersections: [] };
-      }
-
-      const canvasRect = canvas.getBoundingClientRect();
-      const statusRect = status.getBoundingClientRect();
-      const rectangles = labels.map((label) => ({
-        title: label.textContent || "untitled node",
-        rect: label.getBoundingClientRect()
-      }));
-      const intersects = (left: DOMRect, right: DOMRect) =>
-        left.left < right.right && left.right > right.left &&
-        left.top < right.bottom && left.bottom > right.top;
-      const intersections: string[] = [];
-      for (let left = 0; left < rectangles.length; left += 1) {
-        for (let right = left + 1; right < rectangles.length; right += 1) {
-          const leftLabel = rectangles[left]!;
-          const rightLabel = rectangles[right]!;
-          if (intersects(leftLabel.rect, rightLabel.rect)) {
-            intersections.push(`${leftLabel.title} / ${rightLabel.title}`);
-          }
-        }
-      }
-
-      return {
-        labelCount: labels.length,
-        clipped: rectangles.filter(({ rect }) =>
-          rect.left < canvasRect.left || rect.right > canvasRect.right ||
-          rect.top < canvasRect.top || rect.bottom > canvasRect.bottom
-        ).map(({ title }) => title),
-        intersections,
-        statusIntersections: rectangles.filter(({ rect }) => intersects(rect, statusRect)).map(({ title }) => title)
-      };
+    const geometry = await graphGeometry(view);
+    expect(geometry.count).toBe(expectedNodeCount);
+    await expect(view.locator(".aui-graph__node-link")).toHaveCount(expectedNodeCount);
+    expect(geometry, direction).toMatchObject({
+      allBelowNodes: true,
+      statusClear: true,
+      resolutionMatches: true
     });
-
-    expect(geometry.labelCount).toBeGreaterThan(0);
-    expect(geometry.labelCount).toBeLessThanOrEqual(expectedNodeCount);
-    await expect(view.locator('.graph-node')).toHaveCount(expectedNodeCount);
-    expect(geometry.clipped, direction).toEqual([]);
-    expect(geometry.intersections, direction).toEqual([]);
-    expect(geometry.statusIntersections, direction).toEqual([]);
   }
+
+  await page.locator("[data-context-panel]").getByRole("button", { name: "Expand local graph" }).click();
+  const expanded = page.locator('dialog[data-dialog="graph-local"] [data-graph-dialog-view="local"]');
+  await expect(expanded).toHaveAttribute("data-graph-ready", "true");
+  await expect.poll(() => graphGeometry(expanded)).toMatchObject({
+    count: expectedNodeCount,
+    allBelowNodes: true,
+    resolutionMatches: true
+  });
+  await page.locator('dialog[data-dialog="graph-local"]').getByRole("button", { name: "Close local graph" }).click();
 });
 
-test("expanded and complete graphs keep dragged node labels inside the canvas", async ({ page }, testInfo) => {
+test("expanded and complete graphs keep full titles attached to dragged nodes", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "desktop graph edge assertion");
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await observeGraphPaint(page);
   await page.goto(site("minimal", "/docs/Getting%20Started/"));
 
   const context = page.locator("[data-context-panel]");
@@ -1986,31 +1921,18 @@ test("expanded and complete graphs keep dragged node labels inside the canvas", 
     await expect(dialog).toBeVisible();
     await expect(view).toHaveAttribute("data-graph-ready", "true");
 
-    const node = view.locator(".graph-node[role='link']").first();
-    const circle = node.locator("circle");
-    const canvas = view.locator("[data-graph-canvas]");
-    const circleBox = (await circle.boundingBox())!;
+    const node = view.locator("a.aui-graph__node-link").first();
+    const canvas = view.locator("canvas");
+    const circleBox = (await node.boundingBox())!;
     const canvasBox = (await canvas.boundingBox())!;
     await page.mouse.move(circleBox.x + circleBox.width / 2, circleBox.y + circleBox.height / 2);
     await page.mouse.down();
     await page.mouse.move(canvasBox.x + canvasBox.width - 20, circleBox.y + circleBox.height / 2, { steps: 5 });
     await page.mouse.up();
 
-    const geometry = await node.evaluate((element) => {
-      const label = element.querySelector<SVGTextElement>("text")!;
-      const circle = element.querySelector<SVGCircleElement>("circle")!;
-      const canvas = element.closest("[data-graph-canvas]")!;
-      const labelRect = label.getBoundingClientRect();
-      const circleRect = circle.getBoundingClientRect();
-      const canvasRect = canvas.getBoundingClientRect();
-      return {
-        circleEndGap: canvasRect.right - circleRect.right,
-        labelClipped: labelRect.left < canvasRect.left || labelRect.right > canvasRect.right ||
-          labelRect.top < canvasRect.top || labelRect.bottom > canvasRect.bottom
-      };
-    });
-    expect(geometry.circleEndGap, graphCase.open).toBeLessThan(32);
-    expect(geometry.labelClipped, graphCase.open).toBe(false);
+    const moved = (await node.boundingBox())!;
+    expect(canvasBox.x + canvasBox.width - moved.x - moved.width, graphCase.open).toBeLessThan(32);
+    await expect.poll(async () => (await graphGeometry(view)).allBelowNodes).toBe(true);
 
     await dialog.getByRole("button", { name: graphCase.close }).click();
   }
@@ -2035,27 +1957,65 @@ test("graph dialogs cache the complete graph and dispose expanded local graphs",
 
   await context.getByRole("button", { name: "Expand local graph" }).click();
   const local = page.locator('dialog[data-dialog="graph-local"]');
-  await expect(local.locator(".graph-node")).not.toHaveCount(0);
+  await expect(local.locator(".aui-graph__node-link")).not.toHaveCount(0);
   await local.getByRole("button", { name: "Close local graph" }).click();
-  await expect(local.locator("[data-graph-dialog-view]")).toHaveAttribute("data-graph-disposed", "true");
+  await expect(local.locator("[data-graph-stage]")).toHaveCount(0);
 });
 
-test("graph nodes have no frame and darken only on interaction", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop-chromium", "desktop graph interaction assertion");
+test("graph discs and keyboard highlights contrast with the site’s selected surface", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Keyboard focus and live color scheme changes");
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  await page.addInitScript(() => localStorage.setItem("website:color-scheme", "light"));
   await page.goto(site("docs", "/docs/Syntax/"));
   const view = page.locator("[data-context-panel] [data-graph-view]");
   await expect(view).toHaveAttribute("data-graph-ready", "true");
-  const currentCircle = view.locator(".graph-node--current circle");
-  const target = view.locator(".graph-node[role='link']").first();
-  const targetCircle = target.locator("circle");
-  await expect(targetCircle).toHaveCSS("stroke", "none");
-  const quiet = await targetCircle.evaluate((element) => getComputedStyle(element).fill);
-  expect(await currentCircle.evaluate((element) => getComputedStyle(element).fill)).toBe(quiet);
-  await targetCircle.hover();
-  await expect.poll(() => targetCircle.evaluate((element) => getComputedStyle(element).fill)).not.toBe(quiet);
-  await page.mouse.move(0, 0);
-  await target.focus();
-  await expect.poll(() => targetCircle.evaluate((element) => getComputedStyle(element).fill)).not.toBe(quiet);
+  const link = view.locator("a.aui-graph__node-link").first();
+  const current = view.locator('[aria-current="page"]');
+  const contrast = (token: string) => current.evaluate((node, token) => {
+    const canvas = node.closest("[data-graph-stage]")!.querySelector("canvas")!;
+    const rect = canvas.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const x = (box.x + box.width / 2 - rect.x) * canvas.width / rect.width;
+    const y = (box.y + box.height / 2 - rect.y) * canvas.height / rect.height;
+    const pixel = canvas.getContext("2d")!.getImageData(x, y, 1, 1).data;
+    const probe = document.createElement("span");
+    probe.hidden = true;
+    node.append(probe);
+    const color = (value: string) => {
+      probe.style.color = value;
+      return getComputedStyle(probe).color.match(/[\d.]+/g)!.map(Number);
+    };
+    const expected = color(token);
+    const surface = color("var(--aui-graph-surface)");
+    probe.remove();
+    // System Highlight may be translucent and composite over incident edges.
+    const minAlpha = Math.round((expected[3] ?? 1) * 255);
+    if (pixel[3]! < minAlpha || expected.slice(0, 3).some((value, i) => Math.abs(pixel[i]! - value) > 1)) return 0;
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map(v => v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const a = luminance(expected), b = luminance(surface);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }, token);
+  for (const scheme of ["light", "dark"] as const) {
+    await expect(page.locator("html")).toHaveAttribute("data-color-scheme", scheme);
+    await expect.poll(() => contrast("var(--aui-graph-node)")).toBeGreaterThanOrEqual(3);
+    await link.focus();
+    const count = await view.locator("[data-roving-item]").count();
+    for (let step = 0; step < count && !await current.evaluate(node => node === document.activeElement); step++) {
+      await page.keyboard.press("ArrowRight");
+    }
+    await expect(current).toBeFocused();
+    await expect(view.locator('[tabindex="0"]')).toHaveCount(1);
+    await expect.poll(() => contrast("var(--aui-graph-accent)")).toBeGreaterThanOrEqual(3);
+    if (scheme === "light") {
+      await page.locator("[data-color-scheme-toggle]:visible").first().click();
+      await page.emulateMedia({ colorScheme: "light" });
+    }
+  }
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect.poll(() => contrast("Highlight")).toBeGreaterThan(0);
 });
 
 test("Analytics initializes each provider once across Docs history events", async ({ page }, testInfo) => {

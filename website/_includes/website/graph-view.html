@@ -1,0 +1,13 @@
+{% assign graph_ui = page.website.i18n.messages | default: site.data.website_message_defaults %}
+<div class="graph-view graph-view--{{ include.mode }}" data-graph-mode="{{ include.mode }}"
+  {% if include.mode == 'compact' %}data-graph-view data-current-note-id="{{ page.website.local_graph.current_id | escape }}"
+  {% elsif include.mode == 'global' %}data-graph-dialog-view="global"
+  {% else %}data-graph-dialog-view="local"{% endif %}
+  data-graph-too-large="{% if include.mode == 'global' %}{{ graph_ui.graph_too_large | escape }}{% else %}{{ graph_ui.graph_local_too_large | escape }}{% endif %}"
+  data-graph-unavailable="{{ graph_ui.graph_unavailable | escape }}"
+  data-graph-summary="{{ graph_ui.graph_summary | escape }}"
+  data-graph-node-label="{{ graph_ui.graph_node_label | escape }}"
+  data-graph-title="{{ graph_ui.graph_title | escape }}"
+  data-graph-description="{{ graph_ui.graph_description | escape }}">
+  <p class="graph-status" data-graph-status aria-live="polite">{{ graph_ui.graph_loading | escape }}</p>
+</div>

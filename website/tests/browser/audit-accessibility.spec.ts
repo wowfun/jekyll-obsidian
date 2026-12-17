@@ -1,3 +1,4 @@
+import { observeGraphPaint } from "./graph-paint";
 import { expect, test, type Locator } from "@playwright/test";
 import { archiveReady } from './archive-helpers';
 
@@ -48,11 +49,11 @@ for (const forcedColors of ['none', 'active'] as const) {
     await expect(graph.locator('[data-graph-view]')).toHaveAttribute('data-graph-ready', 'true');
     await page.keyboard.press('Tab');
     await expectFocusIndicator(graph.locator('[data-graph-open=local]'));
-    await expectFocusIndicator(graph.locator('.graph-node[tabindex="0"]'));
-    const first = await graph.locator('.graph-node[tabindex="0"]').getAttribute('href');
+    await expectFocusIndicator(graph.locator('a.aui-graph__node-link[tabindex="0"]'));
+    const first = await graph.locator('a.aui-graph__node-link[tabindex="0"]').getAttribute('href');
     await page.keyboard.press('ArrowRight');
-    await expect(graph.locator('.graph-node[tabindex="0"]')).toBeFocused();
-    expect(await graph.locator('.graph-node[tabindex="0"]').getAttribute('href')).not.toBe(first);
+    await expect(graph.locator('a.aui-graph__node-link[tabindex="0"]')).toBeFocused();
+    expect(await graph.locator('a.aui-graph__node-link[tabindex="0"]').getAttribute('href')).not.toBe(first);
     await expectFocusIndicator(graph.locator('[data-graph-fallback] summary'));
     await page.goto('/__site__/minimal-archive/');
     await archiveReady(page);
@@ -74,21 +75,24 @@ test('oversized shared filter selections are bounded and explained', async ({ pa
   await expect(page.locator('[data-archive-status]')).toContainText('16 values per facet');
 });
 
-test('dense graphs reveal additional labels on focus without adding sequential Tab stops', async ({ page, isMobile }) => {
+test('dense graphs retain every title on focus without adding sequential Tab stops', async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await observeGraphPaint(page);
   await page.goto('/__site__/minimal/docs/Getting%20Started/');
   if (isMobile) await page.getByRole('button', { name: 'Context', exact: true }).click();
   await page.locator('[data-graph-open=global]').click();
   const graph = page.locator('dialog[data-dialog=graph-global] [data-graph-dialog-view]');
   await expect(graph).toHaveAttribute('data-graph-ready', 'true');
-  await expect(graph).toHaveAttribute('data-graph-dense', 'true');
-  await expect(graph.locator('.graph-node[tabindex="0"]')).toHaveCount(1);
-  const visibleCount = await graph.locator('.graph-node text').evaluateAll(labels => labels.filter(label => getComputedStyle(label).opacity !== '0').length);
-  expect(visibleCount).toBeLessThanOrEqual(7);
-  const extra = graph.locator('.graph-node:not(.graph-node--labelled, .graph-node--current)').first();
-  await expect(extra.locator('text')).toHaveCSS('opacity', '0');
+  await expect(graph.locator('a.aui-graph__node-link[tabindex="0"]')).toHaveCount(1);
+  const links = graph.locator('a.aui-graph__node-link');
+  const names = await links.evaluateAll(anchors => anchors.map(a => a.getAttribute("title")!).sort());
+  const painted = () => graph.locator('canvas').evaluate(el => window.graphPaint(el as HTMLCanvasElement)
+    .filter(label => label.alpha > 0).map(label => label.text).sort());
+  expect(names.length).toBeGreaterThan(12);
+  await expect.poll(painted).toEqual(names);
+  const extra = links.last();
   await extra.focus();
-  await expect(extra.locator('text')).toHaveCSS('opacity', '1');
+  await expect.poll(painted).toEqual(names);
   await expect(extra).toHaveAttribute('href', /\/__site__\/minimal\//);
-  await expect(graph.locator('.graph-node[tabindex="0"]')).toHaveCount(1);
+  await expect(graph.locator('a.aui-graph__node-link[tabindex="0"]')).toHaveCount(1);
 });

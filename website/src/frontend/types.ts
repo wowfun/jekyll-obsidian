@@ -52,9 +52,3 @@ export interface GraphPayload {
   nodes: GraphNode[];
   edges: GraphEdge[];
 }
-
-export interface LocalGraphPayload {
-  current_id: string;
-  nodes: GraphNode[];
-  edges: GraphEdge[];
-}
