@@ -26,7 +26,7 @@ function initialisePageFeatures(): void {
   const cleanups: (() => void)[] = [];
   cleanupPageFeatures = () => disposeAll(cleanups);
   try {
-    initialiseDialogs();
+    cleanups.push(initialiseDialogs());
     cleanups.push(initialiseAutoHideScrollbars());
     cleanups.push(initialiseOutline());
     cleanups.push(initialiseRecommendations());
@@ -166,8 +166,8 @@ export function initialiseWebsite(): void {
       cleanupSearch();
       cleanupSearch = () => {};
     });
-    const openSearch = async () => {
-      const dialog = openWebsiteDialog("search");
+    const openSearch = async (opener?: HTMLElement | null) => {
+      const dialog = openWebsiteDialog("search", opener);
       if (!dialog) return;
       const pending = searchPromise ??= import("./search");
       const status = dialog.querySelector<HTMLElement>("[data-search-status]");
@@ -185,9 +185,10 @@ export function initialiseWebsite(): void {
 
     document.addEventListener("click", (event) => {
       const target = event.target;
-      if (!(target instanceof Element) || !target.closest("[data-search-open]")) return;
+      const trigger = target instanceof Element ? target.closest<HTMLElement>("[data-search-open]") : null;
+      if (!trigger) return;
       event.preventDefault();
-      void openSearch();
+      void openSearch(trigger);
     });
 
     document.addEventListener("keydown", (event) => {

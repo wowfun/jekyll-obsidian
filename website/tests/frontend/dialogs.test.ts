@@ -19,6 +19,25 @@ describe("mobile context dialogs", () => {
     );
   });
 
+  it("disposes dialogs added after initialization without closing a later page's dialog", () => {
+    const cleanup = initialiseDialogs();
+    const dialog = document.createElement("dialog");
+    dialog.dataset.dialog = "media";
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
+    document.body.append(dialog);
+    openWebsiteDialog("media");
+    expect(dialog.open).toBe(true);
+    cleanup();
+    expect(dialog.open).toBe(false);
+    const disposeNext = initialiseDialogs();
+    openWebsiteDialog("media");
+    cleanup();
+    expect(dialog.open).toBe(true);
+    disposeNext();
+    expect(dialog.open).toBe(false);
+  });
+
   it("hydrates template content once and opens modally", () => {
     const dialog = document.querySelector<HTMLDialogElement>("dialog")!;
     dialog.showModal = vi.fn(() => dialog.setAttribute("open", ""));

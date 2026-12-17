@@ -171,10 +171,8 @@ function prepareDialog(dialog: HTMLDialogElement): void {
   viewport?.addEventListener("lostpointercapture", (event) => stopPanning(event.pointerId));
   dialog.addEventListener("close", () => {
     stopPanning();
-    const opener = dialogOpeners.get(dialog);
     dialogOpeners.delete(dialog);
     canvasElement(dialog)?.replaceChildren();
-    if (opener?.isConnected) opener.focus();
   });
 }
 
@@ -392,7 +390,7 @@ export function openMediaViewer({
   prepareDialog(dialog);
   dialogOpeners.set(dialog, opener);
   setMediaZoom(dialog, 1);
-  openWebsiteDialog("media");
+  openWebsiteDialog("media", opener);
   dialog.querySelector<HTMLButtonElement>("[data-media-zoom-in]")?.focus();
   requestAnimationFrame(() => {
     if (viewport) updatePanAffordance(viewport);

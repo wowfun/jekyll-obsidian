@@ -1888,18 +1888,22 @@
 
   .website-dialog {
     inline-size: min(680px, calc(100vw - 2rem));
-    max-block-size: min(760px, calc(100vh - 2rem));
+    max-block-size: min(760px, calc(100dvh - 2rem));
     padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: 0.55rem;
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 28px 90px rgb(11 13 24 / 34%);
+    border: 0;
+    border-radius: var(--aui-radius-panel);
+    background: var(--aui-surface-module);
+    color: var(--aui-ink-primary);
+    box-shadow: var(--aui-elevation-panel);
+    overscroll-behavior: contain;
   }
 
   .website-dialog::backdrop {
-    background: var(--overlay);
-    backdrop-filter: blur(5px);
+    background: var(--aui-scrim-modal);
+  }
+
+  @media (forced-colors: active) {
+    .website-dialog { border: 1px solid CanvasText; }
   }
 
   .website-dialog__sheet {
@@ -1912,24 +1916,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.85rem 1rem;
-    border-block-end: 1px solid var(--line);
-    gap: 1rem;
+    padding: var(--aui-space-3) var(--aui-space-4);
+    border-block-end: var(--aui-border-hairline) solid var(--aui-border-l2);
+    gap: var(--aui-space-3);
   }
 
   .website-dialog__title {
-    font-size: 0.7rem;
-    font-weight: 720;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font: var(--aui-font-ui-md-medium);
+    overflow-wrap: anywhere;
   }
 
   .website-dialog__close {
     display: grid;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border-radius: 50%;
-    background: var(--frost);
+    flex: none;
+    inline-size: var(--aui-space-control-md);
+    block-size: var(--aui-space-control-md);
+    border-radius: var(--aui-radius-full);
+    background: var(--aui-surface-layer-1);
     color: var(--ink);
     cursor: pointer;
     place-items: center;
@@ -1942,11 +1945,11 @@
 
   .website-dialog--graph {
     inline-size: min(1440px, calc(100vw - 3rem));
-    max-block-size: calc(100vh - 3rem);
+    max-block-size: calc(100dvh - 3rem);
   }
 
   .website-dialog--graph .website-dialog__sheet {
-    block-size: min(900px, calc(100vh - 3rem));
+    block-size: min(900px, calc(100dvh - 3rem));
   }
 
   .website-dialog--graph .website-dialog__body {
@@ -1963,11 +1966,11 @@
 
   .website-dialog--media {
     inline-size: min(1200px, calc(100vw - 3rem));
-    max-block-size: calc(100vh - 3rem);
+    max-block-size: calc(100dvh - 3rem);
   }
 
   .website-dialog--media .website-dialog__sheet {
-    block-size: min(900px, calc(100vh - 3rem));
+    block-size: min(900px, calc(100dvh - 3rem));
   }
 
   .media-dialog__controls {
@@ -2758,24 +2761,22 @@
   .website-dialog {
     inline-size: 100%;
     max-inline-size: none;
-    max-block-size: min(82vh, 760px);
+    max-block-size: min(82dvh, 760px);
     margin: auto 0 0;
-    border-width: 1px 0 0;
-    border-radius: 0.8rem 0.8rem 0 0;
+    border-radius: var(--aui-radius-panel) var(--aui-radius-panel) 0 0;
   }
 
   .website-dialog--graph,
   .website-dialog--media {
     inline-size: calc(100% - 1rem);
-    max-block-size: calc(100vh - 1rem);
+    max-block-size: calc(100dvh - 1rem);
     margin: auto;
-    border: 1px solid var(--line-strong);
-    border-radius: 0.7rem;
+    border-radius: var(--aui-radius-panel);
   }
 
   .website-dialog--graph .website-dialog__sheet,
   .website-dialog--media .website-dialog__sheet {
-    block-size: calc(100vh - 1rem);
+    block-size: calc(100dvh - 1rem);
     grid-template-rows: auto minmax(0, 1fr);
   }
 
