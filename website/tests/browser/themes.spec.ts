@@ -434,20 +434,20 @@ for (const theme of themes) {
 
     const enlargedImage = canvas.locator(":scope > img");
     const imageBox = (await enlargedImage.boundingBox())!;
-    const wheelX = imageBox.x + (imageBox.width * 0.65);
-    const wheelY = imageBox.y + (imageBox.height * 0.5);
-    await page.mouse.move(
-      wheelX,
-      wheelY
-    );
+    // Chromium delivers wheel coordinates in whole CSS pixels.
+    const wheelX = Math.round(imageBox.x + imageBox.width * 0.65);
+    const wheelY = Math.round(imageBox.y + imageBox.height * 0.5);
+    const anchorX = (wheelX - imageBox.x) / imageBox.width;
+    const anchorY = (wheelY - imageBox.y) / imageBox.height;
+    await page.mouse.move(wheelX, wheelY);
     await page.mouse.wheel(0, -600);
     await page.mouse.wheel(0, -600);
     await expect.poll(async () => Number(await canvas.getAttribute("data-media-zoom")))
       .toBeGreaterThan(1.5);
     const enlargedBox = (await enlargedImage.boundingBox())!;
     expect(enlargedBox.width).toBeGreaterThan(imageBox.width * 1.5);
-    expect(Math.abs((enlargedBox.x + (enlargedBox.width * 0.65)) - wheelX)).toBeLessThanOrEqual(2);
-    expect(Math.abs((enlargedBox.y + (enlargedBox.height * 0.5)) - wheelY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(enlargedBox.x + enlargedBox.width * anchorX - wheelX)).toBeLessThanOrEqual(2);
+    expect(Math.abs(enlargedBox.y + enlargedBox.height * anchorY - wheelY)).toBeLessThanOrEqual(2);
     expect(await viewport.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 
     const dragStart = await viewport.evaluate((element) => {
