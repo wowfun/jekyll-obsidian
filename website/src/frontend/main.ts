@@ -86,29 +86,23 @@ function initialisePageFeatures(): void {
       .then(({ initialisePreviews }) => {
         if (generation === pageFeatureGeneration) initialisePreviews();
       })
-      .catch(() => {
-        document.documentElement.dataset.previewError = "true";
-      });
+      .catch(() => {});
   }
 
   if (document.querySelector("pre code.language-mermaid, [data-website-mermaid]")) {
     void import("./mermaid")
       .then(({ renderMermaid }) => {
-        if (generation === pageFeatureGeneration) void renderMermaid();
+        if (generation === pageFeatureGeneration) return renderMermaid();
       })
-      .catch(() => {
-        document.documentElement.dataset.mermaidError = "true";
-      });
+      .catch(() => {});
   }
 
   if (document.querySelector("[data-math], [data-math-style], .math-inline, .math-display")) {
     void import("./math")
       .then(({ renderMath }) => {
-        if (generation === pageFeatureGeneration) void renderMath();
+        if (generation === pageFeatureGeneration) return renderMath();
       })
-      .catch(() => {
-        document.documentElement.dataset.mathError = "true";
-      });
+      .catch(() => {});
   }
 
   if (document.querySelector("[data-local-graph-section]")) graphModule ??= import("./graph");
