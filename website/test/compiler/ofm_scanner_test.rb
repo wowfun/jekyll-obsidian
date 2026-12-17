@@ -3,6 +3,23 @@
 require "test_helper"
 
 class OfmScannerTest < Minitest::Test
+  def test_extracts_unicode_wikilinks_embeds_block_ids_and_tags_while_ignoring_code_and_comments
+    source = <<~MARKDOWN.chomp
+      Read [[目录/笔记#Heading|示例]] and [[Page#^block]]. ![[画.png|320]]
+      `[[inline-code]]` %% [[comment]] %% [[Visible]]
+      > ```md
+      > [[fenced]]
+      > ```
+      End #topic/tag ^block-1
+    MARKDOWN
+    result = JekyllObsidian::OfmScanner.prepare(source)
+    assert_equal [["目录/笔记#Heading", "示例"], ["Page#^block", nil], ["Visible", nil]],
+                 result.wikilinks.map { |link| [link.target, link.display] }
+    assert_equal ["画.png|320"], result.embeds.map(&:target)
+    assert_equal ["block-1"], result.block_ids.map(&:first)
+    assert_equal ["topic/tag"], result.tags
+  end
+
   def test_comments_can_span_lines_without_hiding_tokens_after_the_closer
     result = JekyllObsidian::OfmScanner.prepare(<<~MARKDOWN)
       before %% hidden ![[no-comment]] #no-comment
