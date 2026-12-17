@@ -90,6 +90,8 @@ class GemPackageTest < Minitest::Test
         assert_equal "Back to top", button["title"]
         assert_equal "-1", document.at_css("main#main-content")&.[]("tabindex")
         entry = manifest.fetch("entries").fetch(theme)
+        assert_equal ["/project/assets/website/#{entry.fetch('favicon')}"],
+          document.css("link[rel='icon'][type='image/svg+xml']").map { |link| link["href"] }
         %w[archive-filters favorite-controls].each do |lazy|
           assert entry.fetch("files").any? { |file| file.start_with?("#{lazy}-") }, "#{theme} must ship #{lazy}"
         end

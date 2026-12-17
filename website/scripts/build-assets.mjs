@@ -1,6 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
@@ -12,12 +12,13 @@ const staged = await stageGeneratedAssets(projectRoot, outputDirectory);
 const quiet = process.argv.slice(2).includes("--quiet");
 
 try {
-
 const result = await esbuild.build({
   absWorkingDir: projectRoot,
   entryPoints: {
     minimal: "src/frontend/entries/minimal.ts",
     docs: "src/frontend/entries/docs.ts",
+    "favicon-minimal": "src/frontend/themes/favicon-minimal.svg",
+    "favicon-docs": "src/frontend/themes/favicon-docs.svg",
     "color-scheme-bootstrap": "src/frontend/color-scheme-bootstrap.ts",
     "page-navigation": "src/frontend/page-navigation.ts",
     search: "src/frontend/search.ts",
@@ -40,6 +41,7 @@ const result = await esbuild.build({
   chunkNames: "chunks/[name]-[hash]",
   assetNames: "media/[name]-[hash]",
   loader: {
+    ".svg": "copy",
     ".woff": "file",
     ".woff2": "file"
   },
@@ -123,6 +125,7 @@ const featureSources = {
 const entries = Object.fromEntries(
   Object.entries(themeSources).map(([theme, sources]) => {
     const entry = outputForEntryPoint(sources.entry);
+    const favicon = outputForEntryPoint(`src/frontend/themes/favicon-${theme}.svg`);
     const ownedEntries = sources.ownedEntries.map(outputForEntryPoint);
     const css = entry.metadata.cssBundle
       ? path.relative(staged.stagingDirectory, path.resolve(projectRoot, entry.metadata.cssBundle)).split(path.sep).join("/")
@@ -133,8 +136,9 @@ const entries = Object.fromEntries(
         js: path.relative(staged.stagingDirectory, entry.outputPath).split(path.sep).join("/"),
         ...(theme === "minimal" ? { archive_worker: path.relative(staged.stagingDirectory, outputForEntryPoint("src/frontend/archive-worker.ts").outputPath).split(path.sep).join("/") } : {}),
         color_scheme: colorSchemeBootstrapPath,
+        favicon: path.basename(favicon.outputPath),
         ...(css ? { css } : {}),
-        files: assetClosure([entry, ...ownedEntries, ...lazyEntries, colorSchemeBootstrap], { includeDynamicImports: false })
+        files: assetClosure([entry, favicon, ...ownedEntries, ...lazyEntries, colorSchemeBootstrap], { includeDynamicImports: false })
       }
     ];
   })
@@ -196,6 +200,7 @@ for (const [theme, sources] of Object.entries(themeSources)) {
   };
 }
 await writeFile(path.join(projectRoot, ".jekyll-obsidian-cache", "asset-statistics.json"), `${JSON.stringify(statistics, null, 2)}\n`);
+
 } catch (error) {
   await staged.discard();
   throw error;

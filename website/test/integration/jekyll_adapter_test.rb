@@ -1861,10 +1861,7 @@ class JekyllAdapterTest < Minitest::Test
 
   def test_application_assets_are_pruned_to_the_active_theme_and_enabled_features
     write_asset_manifest(
-      "entries" => {
-        "minimal" => { "js" => "minimal.js", "color_scheme" => "shared.js", "files" => ["minimal.js", "shared.js"] },
-        "docs" => { "js" => "docs.js", "color_scheme" => "shared.js", "files" => ["docs.js", "shared.js"] },
-      },
+      "entries" => theme_manifest_entries("shared.js"),
       "features" => {
         "graph" => { "files" => ["features/graph.js", "shared.js"] },
         "search" => { "files" => ["features/search.js", "shared.js"] },
@@ -1883,6 +1880,8 @@ class JekyllAdapterTest < Minitest::Test
     site.process
 
     assert File.file?(File.join(destination, "assets", "website", "minimal.js"))
+    assert File.file?(File.join(destination, "assets", "website", "minimal.svg"))
+    refute File.exist?(File.join(destination, "assets", "website", "docs.svg"))
     assert File.file?(File.join(destination, "assets", "website", "shared.js"))
     assert File.file?(File.join(destination, "assets", "website", "features", "graph.js"))
     assert File.file?(File.join(destination, "assets", "website", "features", "previews.js"))
@@ -2147,12 +2146,11 @@ class JekyllAdapterTest < Minitest::Test
     )
   end
 
-  def theme_manifest_entries
-    bootstrap = "color-scheme.js"
-    {
-      "minimal" => { "js" => "minimal.js", "color_scheme" => bootstrap, "files" => ["minimal.js", bootstrap] },
-      "docs" => { "js" => "docs.js", "color_scheme" => bootstrap, "files" => ["docs.js", bootstrap] },
-    }
+  def theme_manifest_entries(bootstrap = "color-scheme.js")
+    %w[minimal docs].to_h do |theme|
+      assets = { "js" => "#{theme}.js", "color_scheme" => bootstrap, "favicon" => "#{theme}.svg" }
+      [theme, assets.merge("files" => assets.values)]
+    end
   end
 
   def write_asset_manifest(overrides)

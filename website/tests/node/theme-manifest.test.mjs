@@ -38,6 +38,9 @@ test("publishes independent theme and feature asset closures", async () => {
     assert.ok(entry.files.includes(entry.js), `${theme} closure includes its script`);
     assert.ok(entry.files.includes(entry.color_scheme), `${theme} closure includes its color scheme bootstrap`);
     assert.ok(entry.files.includes(entry.css), `${theme} closure includes its stylesheet`);
+    assert.match(entry.favicon, new RegExp(`^favicon-${theme}-[A-Z0-9]+\\.svg$`));
+    assert.deepEqual(entry.files.filter(file => /^favicon-.*\.svg$/.test(file)), [entry.favicon]);
+    assert.ok(manifest.files.includes(entry.favicon));
     assert.deepEqual(entry.files, [...entry.files].sort());
     assert.ok(await closureBytes(entry.files) < 1_000_000, `${theme} core stays below 1 MB`);
     for (const lazy of ["archive-filters", "favorite-controls"]) {

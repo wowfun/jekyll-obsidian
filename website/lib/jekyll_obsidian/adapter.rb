@@ -619,23 +619,13 @@ module JekyllObsidian
 
     def validate_manifest_entry!(entry, location)
       fatal("asset manifest #{location} must be a mapping") unless entry.is_a?(Hash)
-      js = entry["js"]
-      fatal("asset manifest #{location}.js is invalid") unless js.is_a?(String)
-      validate_manifest_path!(js)
-      color_scheme = entry["color_scheme"]
-      fatal("asset manifest #{location}.color_scheme is invalid") unless color_scheme.is_a?(String)
-      validate_manifest_path!(color_scheme)
-      if entry.key?("css")
-        fatal("asset manifest #{location}.css is invalid") unless entry["css"].is_a?(String)
-        validate_manifest_path!(entry["css"])
-      end
       validate_manifest_file_list!(entry, location)
-      fatal("asset manifest #{location}.files must contain its js") unless entry.fetch("files").include?(js)
-      unless entry.fetch("files").include?(color_scheme)
-        fatal("asset manifest #{location}.files must contain its color scheme bootstrap")
-      end
-      if entry.key?("css") && !entry.fetch("files").include?(entry["css"])
-        fatal("asset manifest #{location}.files must contain its css")
+      %w[js color_scheme favicon css].each do |key|
+        next if key == "css" && !entry.key?(key)
+        file = entry[key]
+        fatal("asset manifest #{location}.#{key} is invalid") unless file.is_a?(String)
+        validate_manifest_path!(file)
+        fatal("asset manifest #{location}.files must contain its #{key}") unless entry.fetch("files").include?(file)
       end
     end
 
