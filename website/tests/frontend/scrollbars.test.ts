@@ -13,7 +13,7 @@ describe("auto-hiding scrollbars", () => {
   afterEach(() => {
     vi.useRealTimers();
     document.documentElement.removeAttribute("data-auto-hide-root-scrollbar");
-    document.documentElement.removeAttribute("data-scrollbar-active");
+    document.documentElement.removeAttribute("data-scrolling");
     document.body.replaceChildren();
   });
 
@@ -21,27 +21,27 @@ describe("auto-hiding scrollbars", () => {
     const chronology = document.querySelector<HTMLElement>("[data-auto-hide-scrollbar]")!;
     const cleanup = initialiseAutoHideScrollbars();
 
-    expect(document.documentElement.dataset.scrollbarActive).toBe("true");
-    expect(chronology.dataset.scrollbarActive).toBe("true");
+    expect(document.documentElement.dataset.scrolling).toBe("true");
+    expect(chronology.dataset.scrolling).toBe("true");
     vi.advanceTimersByTime(1_500);
-    expect(document.documentElement.dataset.scrollbarActive).toBeUndefined();
-    expect(chronology.dataset.scrollbarActive).toBeUndefined();
+    expect(document.documentElement.dataset.scrolling).toBeUndefined();
+    expect(chronology.dataset.scrolling).toBeUndefined();
 
     window.dispatchEvent(new Event("scroll"));
-    expect(document.documentElement.dataset.scrollbarActive).toBe("true");
+    expect(document.documentElement.dataset.scrolling).toBe("true");
     chronology.dispatchEvent(new Event("pointermove"));
-    expect(chronology.dataset.scrollbarActive).toBe("true");
+    expect(chronology.dataset.scrolling).toBe("true");
     vi.advanceTimersByTime(1_500);
-    expect(chronology.dataset.scrollbarActive).toBeUndefined();
+    expect(chronology.dataset.scrolling).toBeUndefined();
     chronology.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    expect(chronology.dataset.scrollbarActive).toBe("true");
+    expect(chronology.dataset.scrolling).toBe("true");
     vi.advanceTimersByTime(1_500);
-    expect(chronology.dataset.scrollbarActive).toBeUndefined();
+    expect(chronology.dataset.scrolling).toBeUndefined();
     chronology.dispatchEvent(new Event("scroll"));
-    expect(chronology.dataset.scrollbarActive).toBe("true");
+    expect(chronology.dataset.scrolling).toBe("true");
     vi.advanceTimersByTime(1_500);
-    expect(document.documentElement.dataset.scrollbarActive).toBeUndefined();
-    expect(chronology.dataset.scrollbarActive).toBeUndefined();
+    expect(document.documentElement.dataset.scrolling).toBeUndefined();
+    expect(chronology.dataset.scrolling).toBeUndefined();
 
     cleanup();
   });
@@ -55,7 +55,7 @@ describe("auto-hiding scrollbars", () => {
     cleanup();
     window.dispatchEvent(new Event("scroll"));
     chronology.dispatchEvent(new Event("scroll"));
-    expect(document.documentElement.dataset.scrollbarActive).toBeUndefined();
-    expect(chronology.dataset.scrollbarActive).toBeUndefined();
+    expect(document.documentElement.dataset.scrolling).toBeUndefined();
+    expect(chronology.dataset.scrolling).toBeUndefined();
   });
 });

@@ -1,70 +1,35 @@
-const scrollbarController = Symbol.for("jekyll-obsidian.scrollbar-controller");
-const activeAttribute = "data-scrollbar-active";
-const idleDelay = 1_200;
+import { createDisposeBag } from "./vendor/pretty-aui/core/dom.js";
+import { trackAutoHideScrollbars } from "./vendor/pretty-aui/core/scroll.js";
 
-type ControlledDocument = Document & { [scrollbarController]?: () => void };
+const SCROLLBAR_IDLE_MS = 1200;
+const owners = new WeakMap<Document, () => void>();
 
 export function initialiseAutoHideScrollbars(doc: Document = document): () => void {
-  const controlledDocument = doc as ControlledDocument;
-  controlledDocument[scrollbarController]?.();
-
+  owners.get(doc)?.();
+  const bag = createDisposeBag();
   const view = doc.defaultView;
-  if (!view) return () => undefined;
-
   const root = doc.documentElement;
-  const managedRoot = root.hasAttribute("data-auto-hide-root-scrollbar") ? root : null;
-  const managedElements = Array.from(doc.querySelectorAll<HTMLElement>("[data-auto-hide-scrollbar]"));
-  const timers = new Map<HTMLElement, number>();
-
-  const reveal = (element: HTMLElement) => {
-    const previous = timers.get(element);
-    if (previous !== undefined) view.clearTimeout(previous);
-    element.setAttribute(activeAttribute, "true");
-    timers.set(element, view.setTimeout(() => {
-      element.removeAttribute(activeAttribute);
-      timers.delete(element);
-    }, idleDelay));
-  };
-
-  const revealRoot = () => {
-    if (managedRoot) reveal(managedRoot);
-  };
-  const revealAtRootEdge = (event: PointerEvent) => {
-    if (event.clientX >= view.innerWidth - 18) revealRoot();
-  };
-  const elementListeners = managedElements.map((element) => {
-    const onActivity = () => reveal(element);
-    element.addEventListener("pointermove", onActivity, { passive: true });
-    element.addEventListener("focusin", onActivity);
-    element.addEventListener("scroll", onActivity, { passive: true });
-    reveal(element);
-    return () => {
-      element.removeEventListener("pointermove", onActivity);
-      element.removeEventListener("focusin", onActivity);
-      element.removeEventListener("scroll", onActivity);
-    };
-  });
-
-  if (managedRoot) {
-    view.addEventListener("scroll", revealRoot, { passive: true });
-    doc.addEventListener("pointermove", revealAtRootEdge, { passive: true });
-    revealRoot();
+  if (root.hasAttribute("data-auto-hide-root-scrollbar")) {
+    const handle = trackAutoHideScrollbars({ container: root, idleMs: SCROLLBAR_IDLE_MS });
+    bag.add(handle);
+    if (view) {
+      bag.listen(doc, "pointermove", (event) => {
+        if (event.clientX >= view.innerWidth - 18) handle.reveal();
+      }, { passive: true });
+    }
+    handle.reveal();
   }
-
+  for (const el of doc.querySelectorAll<HTMLElement>("[data-auto-hide-scrollbar]")) {
+    const handle = trackAutoHideScrollbars({ container: el, idleMs: SCROLLBAR_IDLE_MS });
+    bag.add(handle);
+    bag.listen(el, "focusin", handle.reveal);
+    bag.listen(el, "pointermove", handle.reveal, { passive: true });
+    handle.reveal();
+  }
   const cleanup = () => {
-    if (managedRoot) {
-      view.removeEventListener("scroll", revealRoot);
-      doc.removeEventListener("pointermove", revealAtRootEdge);
-    }
-    elementListeners.forEach((remove) => remove());
-    for (const [element, timer] of timers) {
-      view.clearTimeout(timer);
-      element.removeAttribute(activeAttribute);
-    }
-    timers.clear();
-    if (controlledDocument[scrollbarController] === cleanup) delete controlledDocument[scrollbarController];
+    bag.destroy();
+    if (owners.get(doc) === cleanup) owners.delete(doc);
   };
-
-  controlledDocument[scrollbarController] = cleanup;
+  owners.set(doc, cleanup);
   return cleanup;
 }

@@ -1540,33 +1540,33 @@ test("Minimal reveals page and chronology scrollbars only during interaction", a
   await page.goto(site("minimal", "/blog/"));
 
   const root = page.locator("html");
-  await expect(root).not.toHaveAttribute("data-scrollbar-active", "true");
+  await expect(root).not.toHaveAttribute("data-scrolling", "true");
   const idleRootColor = await root.evaluate((element) => getComputedStyle(element).scrollbarColor);
   await page.evaluate(() => window.scrollTo(0, 120));
-  await expect(root).toHaveAttribute("data-scrollbar-active", "true");
+  await expect(root).toHaveAttribute("data-scrolling", "true");
   expect(await root.evaluate((element) => getComputedStyle(element).scrollbarColor)).not.toBe(idleRootColor);
-  await expect(root).not.toHaveAttribute("data-scrollbar-active", "true");
+  await expect(root).not.toHaveAttribute("data-scrolling", "true");
 
   const chronology = page.locator(".archive-context");
   await chronology.evaluate((element) => { element.style.maxBlockSize = "80px"; });
-  await expect(chronology).not.toHaveAttribute("data-scrollbar-active", "true");
+  await expect(chronology).not.toHaveAttribute("data-scrolling", "true");
   expect(await chronology.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   const idleChronologyColor = await chronology.evaluate((element) => getComputedStyle(element).scrollbarColor);
   await chronology.hover();
-  await expect(chronology).toHaveAttribute("data-scrollbar-active", "true");
-  await expect(chronology).not.toHaveAttribute("data-scrollbar-active", "true");
+  await expect(chronology).toHaveAttribute("data-scrolling", "true");
+  await expect(chronology).not.toHaveAttribute("data-scrolling", "true");
   expect(await chronology.evaluate((element) => getComputedStyle(element).scrollbarColor))
     .toBe(idleChronologyColor);
   await chronology.locator("[data-year-filter-option]").first().focus();
-  await expect(chronology).toHaveAttribute("data-scrollbar-active", "true");
-  await expect(chronology).not.toHaveAttribute("data-scrollbar-active", "true");
+  await expect(chronology).toHaveAttribute("data-scrolling", "true");
+  await expect(chronology).not.toHaveAttribute("data-scrolling", "true");
   expect(await chronology.evaluate((element) => getComputedStyle(element).scrollbarColor))
     .toBe(idleChronologyColor);
   await chronology.evaluate((element) => { element.scrollTop = 80; });
-  await expect(chronology).toHaveAttribute("data-scrollbar-active", "true");
+  await expect(chronology).toHaveAttribute("data-scrolling", "true");
   expect(await chronology.evaluate((element) => getComputedStyle(element).scrollbarColor))
     .not.toBe(idleChronologyColor);
-  await expect(chronology).not.toHaveAttribute("data-scrollbar-active", "true");
+  await expect(chronology).not.toHaveAttribute("data-scrolling", "true");
 });
 
 test("legacy Archive, paginated Home, and Notes routes are absent", async ({ page }) => {

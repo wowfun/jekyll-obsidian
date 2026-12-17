@@ -122,8 +122,8 @@
     scrollbar-color: auto;
   }
 
-  html.js[data-auto-hide-root-scrollbar][data-scrollbar-active="true"],
-  .js [data-auto-hide-scrollbar][data-scrollbar-active="true"] {
+  html.js[data-auto-hide-root-scrollbar][data-scrolling="true"],
+  .js [data-auto-hide-scrollbar][data-scrolling="true"] {
     scrollbar-color: color-mix(in srgb, var(--graphite) 68%, transparent) transparent;
   }
 
@@ -132,8 +132,8 @@
     background-color: transparent;
   }
 
-  html.js[data-auto-hide-root-scrollbar][data-scrollbar-active="true"]::-webkit-scrollbar-thumb,
-  .js [data-auto-hide-scrollbar][data-scrollbar-active="true"]::-webkit-scrollbar-thumb {
+  html.js[data-auto-hide-root-scrollbar][data-scrolling="true"]::-webkit-scrollbar-thumb,
+  .js [data-auto-hide-scrollbar][data-scrolling="true"]::-webkit-scrollbar-thumb {
     background-color: color-mix(in srgb, var(--graphite) 68%, transparent);
   }
 
