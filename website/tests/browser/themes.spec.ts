@@ -2850,9 +2850,10 @@ test.describe("without JavaScript", () => {
       .toHaveAttribute("href", "https://x.com/obsdmd/status/1580548874246443010");
   });
 
-  test("documentation graphs and mobile context have server-rendered fallbacks", async ({ page }, testInfo) => {
+  test("documentation keeps note relations visible without the interactive graph", async ({ page }, testInfo) => {
     await page.goto(site("minimal", "/docs/Syntax/"));
-    await expect(page.locator(".local-graph__fallback")).toBeVisible();
+    await expect(page.locator("[data-local-graph-section]")).toBeHidden();
+    await expect(page.locator('[aria-labelledby^="backlinks-title-"] a').first()).toBeVisible();
     await expect(page.locator("pre[lang='mermaid']")).toBeVisible();
     if (testInfo.project.name === "mobile-chromium") {
       await expect(page.getByRole("complementary", { name: "Page context" })).toBeVisible();

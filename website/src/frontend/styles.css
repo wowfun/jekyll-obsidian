@@ -190,6 +190,14 @@
 }
 
 @layer composition {
+  /* Expanding a list must not resize the graph or reflow the navigation. */
+  [data-context-panel],
+  aside:has(> [data-docs-navigation]),
+  .site-sidebar__navigation,
+  :is([data-dialog="browse"], [data-dialog="context"]) .website-dialog__body {
+    scrollbar-gutter: stable;
+  }
+
   .skip-link {
     position: fixed;
     z-index: 100;
@@ -1324,7 +1332,7 @@
 
   .relation-section {
     position: relative;
-    padding: 0.85rem 0.2rem 0 1rem;
+    padding-block-start: 0.85rem;
     border-block-start: 1px solid var(--line-strong);
   }
 

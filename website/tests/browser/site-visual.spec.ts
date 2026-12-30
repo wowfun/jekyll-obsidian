@@ -64,9 +64,10 @@ test("local and complete graphs match their production visual baselines", async 
 test.describe("production site without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("keeps the local graph fallback and mobile note context available", async ({ page }, testInfo) => {
+  test("keeps note links and mobile context available without the graph", async ({ page }, testInfo) => {
     await page.goto("/__site__/minimal/docs/Syntax/");
-    await expect(page.locator(".local-graph__fallback")).toBeVisible();
+    await expect(page.locator("[data-local-graph-section]")).toBeHidden();
+    await expect(page.locator('[aria-labelledby^="backlinks-title-"] a').first()).toBeVisible();
     await expect(page.locator("pre[lang='mermaid']")).toBeVisible();
     if (testInfo.project.name === "mobile-chromium") {
       await expect(page.getByRole("complementary", { name: "Page context" })).toBeVisible();

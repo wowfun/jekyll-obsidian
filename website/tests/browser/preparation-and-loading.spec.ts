@@ -241,7 +241,26 @@ for (const theme of ["minimal", "docs"]) {
     await expect(hint).toBeHidden();
   });
 
-  test(`${theme} unavailable graph modules keep the shortcut hint hidden`, async ({ page }) => {
+  test(`${theme} right sidebar previews incoming and outgoing notes`, async ({ page, isMobile }) => {
+    test.skip(isMobile, "Touch follows the link without hovering");
+    await page.goto(`${root}/docs/one/`);
+    const context = page.locator('[data-context-panel]');
+    await expect(context.locator('.local-graph details')).toHaveCount(0);
+    const card = page.locator('[data-note-preview]');
+    const backlink = context.locator('[aria-labelledby^="backlinks-title-"]').getByRole('link', { name: 'two' });
+    await backlink.hover();
+    await expect(card.locator('.aui-hover-preview__title-link')).toHaveText('two');
+    await expect(card.locator('[data-preview-body-ready]')).toContainText('Paragraph');
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
+    const direct = context.locator('.relation-disclosure');
+    await direct.locator('summary').click();
+    await direct.getByRole('link', { name: 'three' }).hover();
+    await expect(card.locator('.aui-hover-preview__title-link')).toHaveText('three');
+    await expect(card.locator('[data-preview-body-ready]')).toContainText('Paragraph');
+  });
+
+  test(`${theme} unavailable graph modules leave the note relations visible`, async ({ page }) => {
     await page.route('**/graph-*.js', route => route.abort());
     await page.goto(`${root}/docs/one/`);
     await expect(page.locator('html')).toHaveAttribute('data-graph-error', 'true');
