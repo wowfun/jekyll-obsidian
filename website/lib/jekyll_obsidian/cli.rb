@@ -31,7 +31,7 @@ module JekyllObsidian
           parser.on("--source PATH", "Content directory relative to the repository (default: docs)") { |value| options[:source] = value }
         end
         if %w[init build dev].include?(command)
-          parser.on("--theme minimal|docs", %w[minimal docs], "Site theme (default: configuration, or minimal)") { |value| options[:theme] = value }
+          parser.on("--theme minimal|docs|kb", %w[minimal docs kb], "Site theme (default: configuration, or minimal)") { |value| options[:theme] = value }
         end
         if %w[build dev].include?(command)
           parser.on("--baseurl PATH", "Site path, such as /project") { |value| options[:baseurl] = value }

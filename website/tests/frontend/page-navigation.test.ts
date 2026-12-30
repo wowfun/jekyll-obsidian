@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { initialiseDialogs, openWebsiteDialog } from "../../src/frontend/dialogs";
 import { initialisePageNavigation, sameContentSecurityPolicy } from "../../src/frontend/page-navigation";
 
 function fetchedDocument(policy?: string): Document {
@@ -119,5 +120,59 @@ describe("documentation page controls", () => {
       expect(document.documentElement.lang).toBe("en");
       expect(document.querySelector("[data-docs-main]")?.textContent).toBe("English document");
     });
+  });
+
+  it("navigates between KB home and concept note without full reload in both top and sidebar layouts", async () => {
+    for (const layout of ["top", "sidebar"] as const) {
+      document.documentElement.lang = "en";
+      document.head.innerHTML = '<meta data-page-csp content="default-src self">';
+      document.body.className = "theme-kb";
+      document.body.dataset.navigationLayout = layout;
+      const concept = '<a href="/Auto%20Link/">Auto Link</a>';
+      const navigation = layout === "top"
+        ? `<aside class="kb-sidebar"><nav class="kb-tree" data-docs-navigation data-dialog-movable="browse">${concept}</nav></aside>`
+        : `<aside class="site-sidebar"><div data-dialog-movable="browse"><div data-sidebar-docs><nav class="kb-tree" data-docs-navigation>${concept}</nav></div></div></aside>`;
+      document.body.innerHTML = `
+        <nav data-site-navigation><a href="/">Atlas</a></nav>
+        <div class="kb-shell">
+          ${navigation}
+          <main class="kb-main" data-docs-main tabindex="-1">Atlas Home</main>
+        </div>
+        <div data-page-dialogs><dialog data-dialog="browse"><div data-dialog-content></div></dialog></div>
+      `;
+      const targetHtml = `<!doctype html><html lang="en"><head><meta data-page-csp content="default-src self"></head><body class="theme-kb" data-navigation-layout="${layout}">
+        <nav data-site-navigation><a href="/">Atlas</a></nav>
+        <div class="kb-shell">
+          ${navigation}
+          <main class="kb-main" data-docs-main tabindex="-1">Auto Link Note</main>
+          <aside class="kb-context" data-page-context>Context Rail</aside>
+        </div>
+        <div data-page-dialogs></div>
+      </body></html>`;
+
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(targetHtml, {
+        status: 200,
+        headers: { "Content-Type": "text/html" }
+      })));
+      const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+      vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+
+      const disposeDialogs = initialiseDialogs();
+      initialisePageNavigation();
+      const browse = openWebsiteDialog("browse")!;
+      browse.querySelector<HTMLAnchorElement>("[data-docs-navigation] a")!.click();
+
+      await vi.waitFor(() => {
+        expect(document.querySelector("main.kb-main")?.textContent).toBe("Auto Link Note");
+        expect(document.querySelector("aside.kb-context")?.textContent).toBe("Context Rail");
+      });
+      expect(assign).not.toHaveBeenCalled();
+      expect(browse.open).toBe(false);
+      disposeDialogs();
+
+      window.history.replaceState(null, "", originalUrl);
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 });

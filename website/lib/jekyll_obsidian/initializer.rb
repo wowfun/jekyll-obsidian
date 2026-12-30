@@ -10,7 +10,7 @@ module JekyllObsidian
     def self.run(root:, source: "docs", theme: "minimal")
       root = File.realpath(root)
       source = WorkspaceLayout.relative_source(source)
-      raise ArgumentError, "theme must be minimal or docs" unless %w[minimal docs].include?(theme)
+      raise ArgumentError, "theme must be minimal, docs, or kb" unless %w[minimal docs kb].include?(theme)
 
       content_root = File.join(root, source)
       WorkspaceLayout.assert_path!(root, content_root, "website.source", missing: true)

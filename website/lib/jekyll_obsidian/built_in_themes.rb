@@ -10,16 +10,30 @@ module JekyllObsidian
   # immutable PublishedSiteModel and returns a complete ThemeOutput through a
   # single render interface.
   module BuiltInThemes
-    IDS = %w[minimal docs].freeze
+    CAPABILITIES = {
+      "minimal" => [].freeze,
+      "docs" => %i[tags_page].freeze,
+      "kb" => %i[tags_page concepts].freeze
+    }.freeze
+    IDS = CAPABILITIES.keys.freeze
     ALWAYS_RESERVED_NAMESPACES = %w[
       /404.html /sitemap.xml /assets/website /assets/vault
     ].freeze
     module_function
 
+    def tags_page?(theme, features)
+      CAPABILITIES.fetch(theme).include?(:tags_page) && features.fetch("tags")
+    end
+
+    def concepts?(theme)
+      CAPABILITIES.fetch(theme, []).include?(:concepts)
+    end
+
     def resolve(id)
       case id
       when "minimal" then Minimal.new
       when "docs" then Docs.new
+      when "kb" then Kb.new
       else
         raise ArgumentError, "unknown built-in theme #{id.inspect}"
       end
@@ -28,7 +42,7 @@ module JekyllObsidian
     class Presenter
       private
 
-      def project(model:, config:, landing_note:, note_theme_data:, theme_pages:, system_theme_data:, taxonomy:, feed_notes:, shared_files: [], suppressed_note_routes: [], home_route: nil, &note_page_transform)
+      def project(model:, config:, landing_note:, note_theme_data:, theme_pages:, system_theme_data:, taxonomy:, feed_notes:, site_data: {}, shared_files: [], suppressed_note_routes: [], home_route: nil, &note_page_transform)
         topic_anchors = taxonomy.fetch("anchors")
         tag_groups = taxonomy.fetch("groups")
         topic_summaries = taxonomy.fetch("summaries")
@@ -49,7 +63,7 @@ module JekyllObsidian
           note_page_transform ? note_page_transform.call(note, output) : output
         end
         pages.concat(theme_pages)
-        if config.theme == "docs" && config.features.fetch("tags")
+        if BuiltInThemes.tags_page?(config.theme, config.features)
           pages << tags_page(tag_groups, config, system_theme_data, home_route, home_url)
         end
         pages << not_found_page(config, system_theme_data, home_route, home_url)
@@ -71,7 +85,7 @@ module JekyllObsidian
           pages: pages,
           artifacts: artifacts,
           shared_files: shared_files,
-          site_data: {},
+          site_data: site_data,
           feed_note_ids: feed_notes.sort_by(&:id).map(&:id),
           reserved_namespaces: namespaces
         )
@@ -135,7 +149,8 @@ module JekyllObsidian
           "related_articles" => theme_data.fetch("related_articles", note.related || []),
           "links" => config.features.fetch("relations") ? note.links : [],
           "backlinks" => config.features.fetch("relations") ? note.backlinks : [],
-          "embedded_by" => config.features.fetch("relations") ? note.embedded_by : []
+          "embedded_by" => config.features.fetch("relations") ? note.embedded_by : [],
+          "implicit_mentions" => config.features.fetch("relations") ? Array(note.implicit_mentions) : []
         }
         website["compact_collection"] = note.presentation&.fetch("empty_intro", false) &&
           properties.dig("tab", "layout") != "archive" &&
@@ -381,8 +396,9 @@ module JekyllObsidian
         return true if website.fetch("features").fetch("outline") && !website.fetch("outline").empty?
         return true unless Array(website["tag_summaries"]).empty?
 
-        website.fetch("features").fetch("relations") &&
-          %w[links backlinks embedded_by].any? { |key| !website.fetch(key).empty? }
+        website.fetch("features").fetch("relations") && (
+          %w[links backlinks embedded_by implicit_mentions].any? { |key| !website.fetch(key).empty? }
+        )
       end
 
       def page_comments(note, config)
@@ -582,7 +598,7 @@ module JekyllObsidian
         routes["home"] ||= website.fetch("home_url")
         routes["blog"] = config.url_builder.href("/") if config.home["layout"] == "archive"
         routes["portfolio"] = config.url_builder.href(navigation.portfolio.route) if navigation.portfolio
-        routes["tags"] = config.url_builder.href("/tags/") if config.theme == "docs" && config.features.fetch("tags")
+        routes["tags"] = config.url_builder.href("/tags/") if BuiltInThemes.tags_page?(config.theme, config.features)
         routes["feed"] = config.url_builder.href("/feed.xml") if config.features.fetch("feed")
         website["routes"] = routes
         data = page.data.merge("website" => website)
@@ -1006,6 +1022,177 @@ module JekyllObsidian
           "title" => note.title,
           "url" => linked && !note.nav_exclude ? config.url_builder.href(note.route) : nil,
           "content_type" => note.content_type
+        }
+      end
+    end
+
+    class Kb < Presenter
+      def render(model:, config:)
+        @recommendation_time = config.reference_time
+        @favorite_cards = {}
+        taxonomy = taxonomy_for(model.notes, config)
+        sorted_notes = model.notes.sort_by { |n| [n.title.downcase(:fold), n.id] }
+
+        category_links_by_id = sorted_notes.to_h do |note|
+          links = note.topics.filter_map do |topic|
+            next unless topic.fetch("kind") == "category"
+
+            topic.slice("name", "url", "target_id")
+          end
+          [note.id, links.uniq { |link| link["target_id"] || "name:#{topic_name_identity(link)}" }]
+        end
+
+        members_by_category_note_id = Hash.new { |h, k| h[k] = [] }
+        groups_by_key = {}
+        corpus_cards = []
+
+        sorted_notes.each do |note|
+          next if note.nav_exclude
+
+          links = category_links_by_id.fetch(note.id, [])
+          card = kb_entry_card(note, config)
+
+          if note.corpus_only
+            corpus_cards << card
+            next
+          end
+
+          if links.empty?
+            groups_by_key["__general__"] ||= {
+              "name" => nil,
+              "is_general" => true,
+              "anchor" => "concepts",
+              "entries" => []
+            }
+            groups_by_key.fetch("__general__").fetch("entries") << card
+          else
+            links.each do |cat|
+              target_id = cat["target_id"]
+              members_by_category_note_id[target_id] << card if target_id && target_id != note.id
+
+              key = target_id || "name:#{topic_name_identity(cat)}"
+
+              groups_by_key[key] ||= begin
+                target_note = target_id ? model.notes_by_id[target_id] : nil
+                grp = {
+                  "name" => target_note ? target_note.title : cat.fetch("name"),
+                  "entries" => []
+                }
+                href = target_note ? config.url_builder.href(target_note.route) : cat["url"]
+                grp["url"] = href if href
+                grp["target_id"] = target_id if target_id
+                grp
+              end
+              groups_by_key.fetch(key).fetch("entries") << card
+            end
+          end
+        end
+
+        named_groups = groups_by_key.keys
+          .reject { |k| k == "__general__" }
+          .map { |k| groups_by_key.fetch(k) }
+          .sort_by { |g| [g.fetch("name").downcase(:fold), g.fetch("name"), g["target_id"].to_s] }
+
+        used_anchors = {}
+        named_groups.each do |group|
+          base = "cat-#{config.url_builder.slug(group.fetch('name'))}"
+          group["anchor"] = unique_anchor(base, used_anchors)
+        end
+
+        kb_groups = named_groups
+        kb_groups << groups_by_key.fetch("__general__") if groups_by_key.key?("__general__")
+
+        sidebar_groups = kb_groups.map do |grp|
+          slim = {
+            "name" => grp.fetch("name"),
+            "entries" => grp.fetch("entries").map { |c| c.slice("id", "title", "url") }
+          }
+          slim["is_general"] = true if grp["is_general"]
+          slim["url"] = grp["url"] if grp["url"]
+          slim["target_id"] = grp["target_id"] if grp["target_id"]
+          slim
+        end
+        sidebar_corpus_entries = corpus_cards.map { |c| c.slice("id", "title", "url") }
+
+        home_graph = config.features.fetch("graph") && config.home.fetch("graph")
+        home_payload = {
+          "kb_home" => true,
+          "kb_groups" => kb_groups,
+          "kb_corpus_cards" => corpus_cards
+        }
+
+        theme_data = model.notes.to_h do |note|
+          [
+            note.id,
+            {
+              "is_corpus_only" => note.corpus_only == true,
+              "definition" => note.properties["description"],
+              "category_links" => category_links_by_id.fetch(note.id, []),
+              "category_members" => members_by_category_note_id.fetch(note.id, []),
+              "lead_h1_html" => note.presentation["lead_h1_html"],
+              "related_articles" => related_article_cards(note, model, config)
+            }
+          ]
+        end
+        attach_custom_tab_theme_data(theme_data, model, config)
+
+        sidebar = { "groups" => sidebar_groups, "corpus" => sidebar_corpus_entries }
+
+        root_path = model.directory_index_paths&.fetch(".", nil)
+        root = root_path && model.notes_by_id[root_path]
+        authored_root_route = model.notes.any? { |note| note.route == "/" }
+
+        if root
+          theme_data[root.id] = theme_data.fetch(root.id).merge(home_payload)
+        end
+
+        theme_pages = []
+        if !root && !authored_root_route
+          home_title = config.site.title.to_s.strip
+          home_title = LocalizedCompiler::MESSAGE_DEFAULTS.fetch("atlas") if home_title.empty?
+          theme_pages << system_page(
+            config,
+            "/",
+            home_title,
+            "kb-home",
+            {},
+            home_payload,
+            home_route: "/",
+            home_url: config.url_builder.href("/"),
+            website_data: { "features" => config.features.merge("graph" => home_graph) }
+          )
+        end
+
+        project(
+          model: model,
+          config: config,
+          landing_note: nil,
+          home_route: "/",
+          note_theme_data: theme_data,
+          theme_pages: theme_pages,
+          system_theme_data: {},
+          site_data: { "kb_sidebars" => { config.locale => sidebar } },
+          taxonomy: taxonomy,
+          feed_notes: model.notes
+        ) do |note, output|
+          next output unless note.id == root&.id
+
+          website = output.data.fetch("website").merge("kind" => "home")
+          website["features"] = website.fetch("features").merge("graph" => home_graph)
+          website.delete("local_graph") unless home_graph
+          PageOutput.new(route: "/", content: output.content, data: output.data.merge("website" => website))
+        end
+      end
+
+      private
+
+      def kb_entry_card(note, config)
+        {
+          "id" => note.id,
+          "title" => note.title,
+          "url" => config.url_builder.href(note.route),
+          "aliases" => Array(note.properties["aliases"]),
+          "summary" => note.properties["description"] || note.preview
         }
       end
     end

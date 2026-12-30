@@ -232,6 +232,20 @@ module JekyllObsidian
       "graph_node_label" => "{title}, connections {count}",
       "graph_title" => "Note relation graph",
       "graph_description" => "Linked notes are connected by solid lines; embedded notes use dashed lines.",
+      "atlas" => "Atlas",
+      "concepts" => "Concepts",
+      "concept_lexicon" => "Concept lexicon",
+      "concept_navigation" => "Concept navigation",
+      "categories" => "Categories",
+      "category_members" => "Concepts in this category",
+      "aliases" => "Aliases",
+      "corpus_notes" => "Corpus notes",
+      "corpus_badge" => "Corpus",
+      "unlinked_mentions" => "Unlinked mentions",
+      "open_full_screen" => "Open full screen",
+      "mention_one" => "{count} mention",
+      "mention_many" => "{count} mentions",
+      "home_atlas_empty" => "No published concepts yet.",
       "diagram" => "Diagram",
       "embed_cycle" => "Embed cycle",
       "embedded_from" => "From {title}",
@@ -770,6 +784,14 @@ module JekyllObsidian
       preflight_routes(pages, generated_files, projected_files.values)
       return failure if @diagnostics.any? { |item| item.severity == :error }
 
+      site_data = default_result.site_data.dup
+      if site_data.key?("kb_sidebars")
+        site_data["kb_sidebars"] = results.to_h do |locale, result|
+          sidebar = result.site_data.fetch("kb_sidebars").fetch(locale)
+          [locale, localize_data(sidebar, locale)]
+        end
+      end
+
       BuildSuccess.new(
         pages: pages.sort_by(&:route),
         generated_files: generated_files.sort_by(&:route),
@@ -779,7 +801,7 @@ module JekyllObsidian
         notes: notes.freeze,
         theme: default_result.theme,
         features: default_result.features,
-        site_data: default_result.site_data.merge(
+        site_data: site_data.merge(
           "website_i18n" => {
             "default_locale" => @default_locale,
             "locales" => @locales.map { |locale| @locale_data.fetch(locale).reject { |key, _| key == "messages" } }
@@ -835,7 +857,7 @@ module JekyllObsidian
       end
       Array(website["navigation"]).each { |item| routes[item.fetch("id")] = item.fetch("url") }
       routes["home"] = website.fetch("home_url")
-      if website.fetch("theme") == "docs" && website.fetch("features").fetch("tags")
+      if BuiltInThemes.tags_page?(website.fetch("theme"), website.fetch("features"))
         routes["tags"] = @url_builder.href(prefixed_route("/tags/", locale))
       end
       if website.fetch("features").fetch("feed")
@@ -1235,6 +1257,11 @@ module JekyllObsidian
         return
       end
 
+      if kind == "kb-home" && @config.title.to_s.strip.empty?
+        data["title"] = messages.fetch("atlas")
+        return
+      end
+
       title_key = {
         "tags" => "tags",
         "graph" => "graph",
@@ -1245,8 +1272,11 @@ module JekyllObsidian
     end
 
     def localize_navigation_labels!(website, messages)
-      labels = if website.fetch("theme") == "minimal"
+      labels = case website.fetch("theme")
+      when "minimal"
         { "home" => "home", "blog" => "blog", "docs" => "docs", "portfolio" => "portfolio", "favorites" => "favorites" }
+      when "kb"
+        { "home" => "atlas" }
       else
         { "home" => "overview", "docs" => "documentation" }
       end

@@ -14,3 +14,18 @@
   <h2 class="relation-section__title" id="embedded-title-{{ include.location }}">{{ ui.embedded_by | default: 'Embedded by' | escape }}</h2>
   <ul class="relation-list">{% for relation in page.website.embedded_by %}<li><a class="website-link" data-note-id="{{ relation.id | escape }}" href="{{ relation.url | escape }}">{{ relation.title | escape }}</a></li>{% endfor %}</ul>
 </section>{% endif %}
+{% if page.website.implicit_mentions.size > 0 %}
+<section class="relation-section" aria-labelledby="mentions-title-{{ include.location }}">
+  <h2 class="relation-section__title" id="mentions-title-{{ include.location }}">{{ ui.unlinked_mentions | escape }}</h2>
+  <ul class="relation-list relation-list--mentions">
+    {% for mention in page.website.implicit_mentions %}
+      {% assign count_label = ui.mention_many %}{% if mention.count == 1 %}{% assign count_label = ui.mention_one %}{% endif %}
+      {% assign count_label = count_label | replace: '{count}', mention.count %}
+      <li>
+        <span><a class="website-link" data-note-id="{{ mention.id | escape }}" href="{{ mention.url | escape }}">{{ mention.title | escape }}</a> · {{ count_label | escape }}</span>
+        {% if mention.snippet %}<span class="relation-mention__snippet">{{ mention.snippet | escape }}</span>{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

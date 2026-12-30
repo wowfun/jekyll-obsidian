@@ -147,8 +147,8 @@ function commitPage(source: Document, url: URL, push: boolean): void {
 
   const currentMain = document.querySelector<HTMLElement>("[data-docs-main]");
   const nextMain = source.querySelector<HTMLElement>("[data-docs-main]");
-  const currentShell = document.querySelector<HTMLElement>(".minimal-shell, .docs-shell");
-  const nextShell = source.querySelector<HTMLElement>(".minimal-shell, .docs-shell");
+  const currentShell = document.querySelector<HTMLElement>(".minimal-shell, .docs-shell, .kb-shell");
+  const nextShell = source.querySelector<HTMLElement>(".minimal-shell, .docs-shell, .kb-shell");
   const currentTheme = [...document.body.classList].find((name) => name.startsWith("theme-"));
   const docsOnly = Boolean(currentMain && nextMain &&
     document.querySelector("[data-docs-navigation]") && source.querySelector("[data-docs-navigation]"));

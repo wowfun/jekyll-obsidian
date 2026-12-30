@@ -22,6 +22,7 @@ test("publishes independent theme and feature asset closures", async () => {
   assert.ok(!manifest.files.some(file => file.endsWith(".map")), "source maps stay private");
   assert.deepEqual(Object.keys(manifest.entries).sort(), [
     "docs",
+    "kb",
     "minimal"
   ]);
   assert.deepEqual(Object.keys(manifest.features).sort(), [
@@ -57,6 +58,7 @@ test("publishes independent theme and feature asset closures", async () => {
   const pageNavigation = manifest.files.find((file) => /(?:^|\/)page-navigation-[A-Z0-9]+\.js$/.test(file));
   assert.ok(pageNavigation, "page navigation has a generated chunk");
   assert.ok(manifest.entries.docs.files.includes(pageNavigation), "docs owns its navigation chunk");
+  assert.ok(manifest.entries.kb.files.includes(pageNavigation), "kb owns its navigation chunk");
   assert.ok(manifest.entries.minimal.files.includes(pageNavigation), "minimal owns its page navigation chunk");
 
   for (const [feature, descriptor] of Object.entries(manifest.features)) {
@@ -87,7 +89,7 @@ test("publishes independent theme and feature asset closures", async () => {
   }
 });
 
-test("both themes keep their synchronous JavaScript within the initial-load budget", async () => {
+test("all themes keep their synchronous JavaScript within the initial-load budget", async () => {
   const statistics = JSON.parse(await readFile(path.join(root, ".jekyll-obsidian-cache", "asset-statistics.json"), "utf8"));
   const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
   const stale = "Asset statistics are stale; run pnpm run build before test:prepared.";
@@ -99,7 +101,7 @@ test("both themes keep their synchronous JavaScript within the initial-load budg
   await Promise.all(Object.entries(statistics.inputs).map(async ([file, digest]) => {
     assert.equal(sha256(await readFile(path.resolve(root, file))), digest, `${file}: ${stale}`);
   }));
-  assert.deepEqual(Object.keys(statistics.themes).sort(), ["docs", "minimal"]);
+  assert.deepEqual(Object.keys(statistics.themes).sort(), ["docs", "kb", "minimal"]);
   for (const [theme, summary] of Object.entries(statistics.themes)) {
     let bytes = 0, gzipBytes = 0;
     for (const dependency of summary.dependencies) {

@@ -100,6 +100,46 @@ class RuntimeTest < Minitest::Test
     build(environment: "development")
   end
 
+  def test_localized_kb_sidebar_renders_translated_links_in_both_layouts
+    source = @runtime.source_root
+    translated = File.join(source, "_translations/zh-CN")
+    FileUtils.mkdir_p(translated)
+    File.write(File.join(source, "_locale.yml"), "name: English\n")
+    File.write(File.join(translated, "_locale.yml"), "name: 简体中文\n")
+    File.write(File.join(source, "Alpha.md"), "---\npublish: true\n---\n# Alpha")
+    File.write(File.join(translated, "Alpha.md"), "---\ntitle: 阿尔法\n---\n概念。")
+    config = YAML.safe_load_file(@runtime.config_path)
+    config["website"]["i18n"] = { "enabled" => true, "locales" => %w[en zh-CN] }
+    %w[top sidebar].each do |layout|
+      config["website"]["navigation"] = { "layout" => layout }
+      File.write(@runtime.config_path, YAML.dump(config))
+      build(theme: "kb", baseurl: "/kb")
+      html = Nokogiri::HTML5.parse(File.read(File.join(@runtime.destination, "zh-CN/Alpha/index.html")))
+      active = html.css('.kb-tree__item a[aria-current="page"]')
+      assert_equal ["阿尔法"], active.map(&:text), layout
+      assert_equal "/kb/zh-CN/Alpha/", active.first["href"], layout
+    end
+  end
+
+  def test_kb_atlas_and_mentions_reflect_visible_concepts_and_repeat_counts
+    source = @runtime.source_root
+    File.write(File.join(source, "index.md"), "---\npublish: true\nnav_exclude: true\n---\n# Home")
+    File.write(File.join(source, "Survey.md"), "---\npublish: true\ncorpus_only: true\n---\nAlpha and Alpha.")
+    build(theme: "kb")
+    home = Nokogiri::HTML5.parse(File.read(File.join(@runtime.destination, "index.html")))
+    assert_includes home.at_css(".kb-ledger-section").text, "No published concepts yet."
+    assert_equal ["Survey"], home.css(".kb-ledger__link").map(&:text)
+
+    File.write(File.join(source, "Alpha.md"), "---\npublish: true\n---\n# Alpha")
+    build(theme: "kb")
+    html = Nokogiri::HTML5.parse(File.read(File.join(@runtime.destination, "Alpha/index.html")))
+    assert_equal "Alpha", html.at_css(".kb-entry-header h1").text.strip
+    assert_empty html.css(".note-content h1")
+    mentions = html.at_css(".relation-list--mentions")
+    assert_equal "Survey", mentions.at_css("a").text
+    assert_includes mentions.text, "2 mentions"
+  end
+
   def test_initialized_host_builds_both_themes_without_reading_the_host_jekyll_site
     FileUtils.mkdir_p(File.join(@root, "_plugins"))
     File.write(File.join(@root, "_plugins", "unrelated.rb"), 'raise "host plugin must not load"')

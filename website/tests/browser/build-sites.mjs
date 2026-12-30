@@ -278,3 +278,50 @@ try {
 } finally {
   await rm(navigationHost, { force: true, recursive: true });
 }
+
+const kbHost = await mkdtemp(path.join(tmpdir(), "jekyll-obsidian-kb-"));
+try {
+  await mkdir(path.join(kbHost, "docs"), { recursive: true });
+  await mkdir(path.join(kbHost, ".agents/config/cognexus"), { recursive: true });
+  await mkdir(path.join(kbHost, ".jekyll-obsidian-cache"), { recursive: true });
+  await writeFile(
+    path.join(kbHost, ".jekyll-obsidian-cache/github-markdown-browser.json"),
+    JSON.stringify({ version: 1, documents: [] })
+  );
+  await writeFile(
+    path.join(kbHost, ".agents/config/cognexus/config.toml"),
+    'schema_version = 1\nvisibility = "public"\nindex_roots = ["docs"]\ncorpus_only_globs = ["docs/Synthetic Clippings.md"]\n'
+  );
+  const kbConfig = path.join(kbHost, "host.yml");
+  await writeFile(
+    kbConfig,
+    JSON.stringify({
+      title: "CogNexus Atlas",
+      description: "Concept and terminology knowledge base",
+      website: {
+        source: "docs",
+        theme: "kb",
+        repository: "wowfun/jekyll-obsidian",
+        content: { publish_by_default: ["."] }
+      }
+    })
+  );
+  await writeFile(
+    path.join(kbHost, "docs/Core Concept.md"),
+    '---\ndescription: Foundational cognitive primitive in the lexicon.\n---\nCore concept prose.\n'
+  );
+  await writeFile(
+    path.join(kbHost, "docs/Auto Link.md"),
+    '---\naliases:\n  - Virtual Link\ndescription: Deterministic first-mention concept linker.\ncategories:\n  - "[[Core Concept]]"\n---\nConnects prose references to [[Core Concept]].\n'
+  );
+  await writeFile(
+    path.join(kbHost, "docs/Synthetic Clippings.md"),
+    '---\ndescription: Corpus stream of reading excerpts.\n---\nExcerpt discussing Virtual Link recall without explicit brackets.\n'
+  );
+  build(kbHost, "kb", "kb", kbConfig);
+  const kbDestination = path.join(workspaceRoot, ".jekyll-obsidian-cache/site-browser-kb");
+  await rm(kbDestination, { force: true, recursive: true });
+  await cp(path.join(kbHost, ".jekyll-obsidian-cache/site-browser-kb"), kbDestination, { recursive: true });
+} finally {
+  await rm(kbHost, { force: true, recursive: true });
+}

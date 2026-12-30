@@ -96,7 +96,8 @@
 
   body[data-navigation-layout="sidebar"] .minimal-shell,
   body[data-navigation-layout="sidebar"] .minimal-shell--docs,
-  body[data-navigation-layout="sidebar"] .docs-shell {
+  body[data-navigation-layout="sidebar"] .docs-shell,
+  body[data-navigation-layout="sidebar"] .kb-shell {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding-block-end: 3rem;
@@ -105,8 +106,12 @@
   body[data-navigation-layout="sidebar"] .docs-shell:has(> .docs-context) {
     grid-template-columns: minmax(0, 1fr) 220px;
   }
+  body[data-navigation-layout="sidebar"] .kb-shell:has(> .kb-context) {
+    grid-template-columns: minmax(0, 1fr) var(--rail-width, 264px);
+  }
   body[data-navigation-layout="sidebar"] .minimal-context,
-  body[data-navigation-layout="sidebar"] .docs-context {
+  body[data-navigation-layout="sidebar"] .docs-context,
+  body[data-navigation-layout="sidebar"] .kb-context {
     position: sticky;
     inset-block-start: calc(var(--site-topbar-height) + 1.5rem);
     max-block-size: calc(100dvh - var(--site-topbar-height) - 3rem);
@@ -133,20 +138,24 @@
 
   @media (max-width: 1320px) {
     body[data-navigation-layout="sidebar"] .minimal-shell:has(> .minimal-context),
-    body[data-navigation-layout="sidebar"] .docs-shell:has(> .docs-context) { grid-template-columns: minmax(0, 1fr); }
+    body[data-navigation-layout="sidebar"] .docs-shell:has(> .docs-context),
+    body[data-navigation-layout="sidebar"] .kb-shell:has(> .kb-context) { grid-template-columns: minmax(0, 1fr); }
     .js body[data-navigation-layout="sidebar"] main > .minimal-context,
-    .js body[data-navigation-layout="sidebar"] .docs-shell > .docs-context { display: none; }
+    .js body[data-navigation-layout="sidebar"] .docs-shell > .docs-context,
+    .js body[data-navigation-layout="sidebar"] .kb-shell > .kb-context { display: none; }
     .js .content-toolbar { display: flex; }
     .js .content-toolbar__context { display: inline-flex; }
     .no-js body[data-navigation-layout="sidebar"] .minimal-context,
-    .no-js body[data-navigation-layout="sidebar"] .docs-context { position: static; grid-column: 1; max-block-size: none; }
+    .no-js body[data-navigation-layout="sidebar"] .docs-context,
+    .no-js body[data-navigation-layout="sidebar"] .kb-context { position: static; grid-column: 1; max-block-size: none; }
   }
 
   @media (max-width: 1080px) {
     body[data-navigation-layout="sidebar"] { padding-inline-start: 0; }
     .js .site-sidebar { display: none; }
     body[data-navigation-layout="sidebar"] .minimal-shell,
-    body[data-navigation-layout="sidebar"] .docs-shell { display: block; }
+    body[data-navigation-layout="sidebar"] .docs-shell,
+    body[data-navigation-layout="sidebar"] .kb-shell { display: block; }
     .no-js .site-sidebar { position: static; inline-size: 100%; border-block-end: 1px solid var(--line); }
     .no-js .site-sidebar__navigation { overflow: visible; }
   }

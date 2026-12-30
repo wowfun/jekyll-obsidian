@@ -51,6 +51,7 @@ describe("note previews", () => {
   });
 
   afterEach(() => {
+    document.body.classList.remove("theme-kb");
     window.dispatchEvent(new Event("pagehide"));
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -97,6 +98,38 @@ describe("note previews", () => {
     expect(document.activeElement).toBe(titleLink);
     titleLink.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Tab" }));
     expect(document.activeElement).toBe(preview.querySelector(".aui-hover-preview__body"));
+  });
+
+  it("keeps custom KB fields read-only and rebuilds only verified category links", async () => {
+    document.body.classList.add("theme-kb");
+    document.body.insertAdjacentHTML("beforeend", '<template data-property-icon="list"><svg></svg></template>');
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).includes("catalog.v1.json")) {
+        return new Response(catalog([
+          { id: "note", title: "Note", url: "/note/", description: "Example" },
+          { id: "topic", title: "Topic", url: "/topic/" }
+        ]));
+      }
+      return new Response(`<header class="kb-entry-header"><dl data-note-properties>
+        <div><dt>description</dt><dd>Example</dd></div>
+        <div><dt data-property-kind="list">sources</dt><dd><span>[]</span></dd></div>
+        <div><dt data-property-kind="list">categories</dt><dd><ul><li><a href="/topic/" data-note-id="topic">Topic</a></li></ul></dd></div>
+        <div><dt>owner</dt><dd><a href="/wrong/" data-note-id="topic">Jane</a><button>Remove</button></dd></div>
+        </dl></header><div class="note-content"><p>First paragraph</p></div>`);
+    });
+    const link = anchor("note");
+    const { initialisePreviews } = await import("../../src/frontend/preview");
+    initialisePreviews();
+    expand(link);
+    await vi.waitFor(() => expect(document.querySelector("[data-preview-body-ready]")).not.toBeNull());
+    const card = document.querySelector("[data-note-preview]")!;
+    expect(card.querySelector(".aui-hover-preview__description")).toBeNull();
+    expect(card.querySelector('[data-property-name="sources"] dt svg')).not.toBeNull();
+    expect(card.querySelector('[data-property-name="sources"] dd')?.textContent).toBe("[]");
+    expect(card.querySelector('[data-property-name="owner"] dd')?.textContent).toBe("Jane");
+    expect(card.querySelector("[data-note-properties] button")).toBeNull();
+    expect(card.querySelectorAll("[data-note-properties] a")).toHaveLength(1);
+    expect(card.querySelector('[data-property-name="categories"] a')?.getAttribute("href")).toBe("/topic/");
   });
 
   it("releases the catalog on navigation and marks truncated bodies, including cache hits", async () => {

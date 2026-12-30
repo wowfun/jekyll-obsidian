@@ -1,6 +1,11 @@
+{% assign ui = page.website.i18n.messages %}
 <div data-sidebar-docs>
   {% if include.show %}
-    {% if page.website.theme_data.docs_tree.size > 0 %}
+    {% if page.website.theme == 'kb' %}
+      {% if kb_sidebar.groups.size > 0 or kb_sidebar.corpus.size > 0 %}
+        <nav class="kb-tree" aria-label="{{ ui.concept_navigation | default: 'Concept navigation' | escape }}" data-docs-navigation>{% include website/kb-tree.html groups=kb_sidebar.groups corpus=kb_sidebar.corpus %}</nav>
+      {% endif %}
+    {% elsif page.website.theme_data.docs_tree.size > 0 %}
       <nav class="docs-tree" aria-label="{{ ui.documentation | default: 'Documentation' | escape }}" data-docs-navigation>{% include website/docs-tree.html nodes=page.website.theme_data.docs_tree %}</nav>
     {% endif %}
   {% endif %}

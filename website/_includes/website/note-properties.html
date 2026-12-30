@@ -1,8 +1,43 @@
-{% if page.website.display_properties and page.website.display_properties.size > 0 %}
+{% assign show_properties = false %}
+{% if page.website.display_properties.size > 0 %}{% assign show_properties = true %}{% endif %}
+{% if include.kb %}
+  {% if page.website.aliases.size > 0 or has_header_definition or page.website.theme_data.category_links.size > 0 %}{% assign show_properties = true %}{% endif %}
+{% endif %}
+{% if show_properties %}
   <dl class="note-properties" data-note-properties lang="{{ page.website.i18n.content_lang | default: page.website.i18n.locale | default: site.lang | default: 'en' | escape }}" dir="{{ page.website.i18n.content_dir | default: page.website.i18n.dir | default: 'ltr' | escape }}">
+    {% if include.kb %}
+      {% if page.website.aliases.size > 0 %}
+        <div class="note-properties__row" data-property-name="aliases">
+          <dt data-property-kind="aliases">{% include website/property-icon.html type="aliases" %}aliases</dt>
+          <dd><ul>{% for alias_name in page.website.aliases %}<li>{{ alias_name | escape }}</li>{% endfor %}</ul></dd>
+        </div>
+      {% endif %}
+      {% if has_header_definition %}
+        <div class="note-properties__row" data-property-name="description">
+          <dt data-property-kind="text">{% include website/property-icon.html type="text" %}description</dt>
+          <dd>{{ page.website.theme_data.definition | escape }}</dd>
+        </div>
+      {% endif %}
+      {% if page.website.theme_data.category_links.size > 0 %}
+        <div class="note-properties__row" data-property-name="categories">
+          <dt data-property-kind="list">{% include website/property-icon.html type="list" %}categories</dt>
+          <dd><ul>
+            {% for cat in page.website.theme_data.category_links %}
+              <li>
+                {% if cat.url %}
+                  <a class="website-link"{% if cat.target_id %} data-note-id="{{ cat.target_id | escape }}"{% endif %} href="{{ cat.url | escape }}">{{ cat.name | escape }}</a>
+                {% else %}
+                  {{ cat.name | escape }}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul></dd>
+        </div>
+      {% endif %}
+    {% endif %}
     {% for property in page.website.display_properties %}
       <div class="note-properties__row" data-property-name="{{ property.name | escape }}">
-        <dt>{{ property.name | escape }}</dt>
+        <dt{% if include.kb %} data-property-kind="{{ property.kind | escape }}"{% endif %}>{% if include.kb %}{% include website/property-icon.html type=property.kind %}{% endif %}{{ property.name | escape }}</dt>
         <dd>
           {% if property.kind == 'list' and property.values.size == 0 %}
             <span class="note-property-value note-property-value--empty_list">[]</span>

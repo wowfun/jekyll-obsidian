@@ -5,7 +5,7 @@ require "set"
 
 module JekyllObsidian
   # A display projection, never a merge into Jekyll's page control data.
-  # Link resolution stays in the compiler; both themes receive the same values.
+  # Link resolution stays in the compiler; all themes receive the same values.
   module NoteProperties
     EXCLUDED = Set.new(FrontMatter::SUPPORTED + FrontMatter::JEKYLL_CONTROL_KEYS).freeze
     module_function

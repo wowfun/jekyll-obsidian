@@ -210,6 +210,20 @@ messages:
   graph_node_label: "{title}，{count} 条关系"
   graph_title: 笔记关系图
   graph_description: 笔记链接显示为实线，嵌入关系显示为虚线。
+  atlas: 图谱
+  concepts: 概念
+  concept_lexicon: 概念词典
+  concept_navigation: 概念导航
+  categories: 分类
+  category_members: 该分类下的概念
+  aliases: 别名
+  corpus_notes: 语料笔记
+  corpus_badge: 语料
+  unlinked_mentions: 未链接提及
+  open_full_screen: 全屏展开
+  mention_one: "{count} 次提及"
+  mention_many: "{count} 次提及"
+  home_atlas_empty: 暂无已发布概念。
   diagram: 图表
   embed_cycle: 嵌入循环
   embedded_from: 来自 {title}

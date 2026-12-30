@@ -1,0 +1,41 @@
+{% assign ui = page.website.i18n.messages %}
+<div class="kb-tree__modes" hidden>
+  <button type="button" data-kb-mode="categories" aria-pressed="true">{{ ui.categories | default: 'Categories' | escape }}</button>
+  <button type="button" data-kb-mode="dictionary" aria-pressed="false" dir="ltr" title="0–9 · A–Z · #">A–Z</button>
+</div>
+<div class="kb-tree__sections">
+  {% for group in include.groups %}
+    <div class="kb-tree__group">
+      <div class="kb-tree__group-head">
+        {% if group.url %}
+          <a class="kb-tree__group-link website-link"{% if group.target_id %} data-note-id="{{ group.target_id | escape }}"{% endif %} href="{{ group.url | escape }}"{% if group.url == page.website.href %} aria-current="page"{% endif %}>{{ group.name | escape }}</a>
+        {% elsif group.is_general %}
+          <span class="kb-tree__group-label">{{ ui.concepts | default: 'Concepts' | escape }}</span>
+        {% else %}
+          <span class="kb-tree__group-label">{{ group.name | escape }}</span>
+        {% endif %}
+      </div>
+      <ul class="kb-tree__list">
+        {% for entry in group.entries %}
+          <li class="kb-tree__item">
+            <a href="{{ entry.url | escape }}"{% if entry.url == page.website.href %} aria-current="page"{% endif %}>{{ entry.title | escape }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endfor %}
+  {% if include.corpus and include.corpus.size > 0 %}
+    <div class="kb-tree__group kb-tree__group--corpus">
+      <div class="kb-tree__group-head">
+        <span class="kb-tree__group-label">{{ ui.corpus_notes | default: 'Corpus notes' | escape }}</span>
+      </div>
+      <ul class="kb-tree__list">
+        {% for entry in include.corpus %}
+          <li class="kb-tree__item">
+            <a href="{{ entry.url | escape }}"{% if entry.url == page.website.href %} aria-current="page"{% endif %}>{{ entry.title | escape }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</div>

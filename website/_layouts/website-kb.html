@@ -1,0 +1,90 @@
+<!doctype html>
+<html class="no-js" lang="{{ page.website.i18n.locale | default: site.lang | default: 'en' | escape }}" dir="{{ page.website.i18n.dir | default: 'ltr' | escape }}">
+  <head>{% assign entry = site.data.website_assets.entries.kb %}{% include website/head.html entry=entry %}</head>
+  <body class="theme-kb" data-navigation-layout="{{ page.website.navigation_layout | default: 'top' }}">
+    {% assign ui = page.website.i18n.messages %}
+    {% assign is_authored_note = false %}{% if page.website.kind == 'note' %}{% assign is_authored_note = true %}{% elsif page.website.kind == 'home' and page.website.id %}{% assign is_authored_note = true %}{% endif %}
+    {% assign show_kb_context = false %}{% if page.website.kind == 'note' and page.website.has_context %}{% assign show_kb_context = true %}{% endif %}
+    {% assign kb_locale = page.website.i18n.locale | default: site.lang %}
+    {% assign kb_sidebar = site.data.kb_sidebars[kb_locale] %}
+    {% assign has_kb_sidebar_tree = false %}{% if kb_sidebar.groups.size > 0 or kb_sidebar.corpus.size > 0 %}{% assign has_kb_sidebar_tree = true %}{% endif %}
+    {% assign has_header_h1 = false %}{% if page.website.theme_data.lead_h1_html or page.website.has_h1 == false %}{% assign has_header_h1 = true %}{% endif %}
+    {% assign has_header_properties = false %}{% if page.website.aliases.size > 0 or page.website.theme_data.category_links.size > 0 or page.website.theme_data.is_corpus_only %}{% assign has_header_properties = true %}{% endif %}
+    {% assign has_header_definition = false %}{% if page.website.theme_data.definition and page.website.theme_data.definition != '' %}{% assign has_header_definition = true %}{% endif %}
+    <a class="skip-link" href="#main-content">{{ ui.skip_to_content | default: 'Skip to content' | escape }}</a>
+    {% include website/back-to-top.html %}
+    {% include website/header.html theme='kb' show_docs=true %}
+    <div class="kb-shell">
+      {% unless page.website.navigation_layout == 'sidebar' %}
+        <aside class="kb-sidebar">
+          <nav class="kb-tree" aria-label="{{ ui.concept_navigation | default: 'Concept navigation' | escape }}" data-docs-navigation{% if has_kb_sidebar_tree %} data-dialog-movable="browse"{% endif %}>
+            {% include website/kb-tree.html groups=kb_sidebar.groups corpus=kb_sidebar.corpus %}
+          </nav>
+        </aside>
+      {% endunless %}
+      <main class="kb-main" id="main-content" tabindex="-1" data-docs-main>
+        {% if page.website.i18n.fallback %}<aside class="translation-fallback" role="status">{{ ui.translation_missing | default: 'This page is not translated yet. The default-language version is shown.' | escape }}</aside>{% endif %}
+        <article class="kb-article{% if page.website.cssclasses %} {{ page.website.cssclasses | join: ' ' }}{% endif %}">
+          {% if is_authored_note %}
+            {% if has_header_h1 %}{% include website/page-actions.html %}{% endif %}
+            {% include website/content-toolbar.html has_context=show_kb_context %}
+            {% if has_header_h1 or has_header_properties or has_header_definition or page.website.display_properties.size > 0 %}
+              <header class="kb-entry-header" lang="{{ page.website.i18n.content_lang | default: page.website.i18n.locale | default: site.lang | default: 'en' | escape }}" dir="{{ page.website.i18n.content_dir | default: page.website.i18n.dir | default: 'ltr' | escape }}">
+                {% if page.website.theme_data.lead_h1_html %}
+                  {{ page.website.theme_data.lead_h1_html }}
+                {% elsif page.website.has_h1 == false %}
+                  <h1 class="note-title">{{ page.title | escape }}</h1>
+                {% endif %}
+                {% if page.website.theme_data.is_corpus_only %}
+                  <span class="kb-corpus-badge">{{ ui.corpus_badge | default: 'Corpus' | escape }}</span>
+                {% endif %}
+                {% include website/note-properties.html kb=true %}
+              </header>
+            {% endif %}
+            {% include website/note-source.html %}
+            {% unless has_header_h1 %}{% include website/page-actions.html %}{% endunless %}
+          {% endif %}
+          <div class="note-content" lang="{{ page.website.i18n.content_lang | default: page.website.i18n.locale | default: site.lang | default: 'en' | escape }}" dir="{{ page.website.i18n.content_dir | default: page.website.i18n.dir | default: 'ltr' | escape }}" data-copy-code-label="{{ ui.copy_code | default: 'Copy code' | escape }}" data-copy-diagram-label="{{ ui.copy_diagram_source | default: 'Copy diagram source' | escape }}" data-expand-diagram-label="{{ ui.expand_diagram | default: 'Expand diagram' | escape }}" data-close-diagram-label="{{ ui.close_diagram | default: 'Close diagram' | escape }}" data-image-label="{{ ui.image | default: 'Image' | escape }}" data-expand-image-label="{{ ui.expand_image | default: 'Expand image' | escape }}" data-close-image-label="{{ ui.close_image | default: 'Close image' | escape }}" data-copy-formula-label="{{ ui.copy_formula_source | default: 'Copy formula source' | escape }}" data-copy-code-success="{{ ui.copied | default: 'Copied' | escape }}" data-copy-code-error="{{ ui.copy_code_failed | default: 'Copy failed' | escape }}">{% if is_authored_note %}{{ content }}{% if page.website.theme_data.kb_home %}{% include website/kb-home.html %}{% endif %}{% else %}{% include website/system-page.html %}{% endif %}</div>
+          {% if page.website.kind == 'note' and page.website.theme_data.category_members.size > 0 %}
+            <section class="kb-members" aria-labelledby="kb-members-heading">
+              <header class="kb-members__head">
+                <h2 id="kb-members-heading">{{ ui.category_members | default: 'Concepts in this category' | escape }}</h2>
+                <span class="kb-category-block__count">{{ page.website.theme_data.category_members.size }}</span>
+              </header>
+              <div class="kb-ledger">
+                {% for member in page.website.theme_data.category_members %}
+                  <article class="kb-ledger__row">
+                    <div class="kb-ledger__term">
+                      <a class="kb-ledger__link website-link" data-note-id="{{ member.id | escape }}" href="{{ member.url | escape }}">{{ member.title | escape }}</a>
+                      {% if member.aliases.size > 0 %}
+                        <span class="kb-ledger__aliases">{{ member.aliases | join: ' · ' | escape }}</span>
+                      {% endif %}
+                    </div>
+                    <p class="kb-ledger__definition">{{ member.summary | escape }}</p>
+                  </article>
+                {% endfor %}
+              </div>
+            </section>
+          {% endif %}
+          {% if page.website.kind == 'note' and page.website.theme_data.tab_id %}{% include website/tab-collection.html %}{% endif %}
+          {% include website/source-actions.html %}
+          {% include website/related-articles.html %}
+          {% include website/comments.html %}
+        </article>
+      </main>
+      {% if show_kb_context %}
+        <aside class="kb-context" data-page-context data-context-panel data-dialog-movable="context" aria-label="{{ ui.page_context | default: 'Page context' | escape }}">{% include website/context.html location='rail' %}</aside>
+      {% endif %}
+    </div>
+    {% include website/footer.html %}
+    {% if page.website.features.previews %}
+      <template data-property-icon="aliases">{% include website/property-icon.html type="aliases" %}</template>
+      <template data-property-icon="text">{% include website/property-icon.html type="text" %}</template>
+      <template data-property-icon="list">{% include website/property-icon.html type="list" %}</template>
+    {% endif %}
+    {% unless page.website.navigation_layout == 'sidebar' %}
+      <nav class="mobile-toolbar" aria-label="{{ ui.mobile_actions | default: 'Mobile actions' | escape }}"><button type="button" data-dialog-open="browse">{{ ui.browse | default: 'Browse' | escape }}</button>{% if page.website.features.search %}<button type="button" data-search-open>{{ ui.search | default: 'Search' | escape }}</button>{% endif %}{% if show_kb_context %}<button type="button" data-dialog-open="context">{{ ui.context | default: 'Context' | escape }}</button>{% endif %}</nav>
+    {% endunless %}
+    <div data-page-dialogs>{% include website/dialogs.html theme='kb' %}</div>
+  </body>
+</html>

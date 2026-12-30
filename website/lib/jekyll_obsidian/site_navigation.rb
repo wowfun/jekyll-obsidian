@@ -61,13 +61,15 @@ module JekyllObsidian
       end
 
       def build
-        documentation = documentation_navigation
+        documentation = documentation_navigation unless BuiltInThemes.concepts?(@theme)
         portfolio = @theme == "minimal" ? portfolio_projection : nil
         @portfolio_projection = portfolio
         custom_tabs = custom_tab_projections(portfolio)
         @custom_tabs = custom_tabs
         items = if @theme == "minimal"
           minimal_items(documentation, portfolio, custom_tabs)
+        elsif BuiltInThemes.concepts?(@theme)
+          kb_items(custom_tabs)
         else
           docs_items(documentation, custom_tabs)
         end
@@ -78,9 +80,9 @@ module JekyllObsidian
           layout: @settings.fetch("layout"),
           items: items,
           active_by_note_id: active,
-          docs_tree: documentation.fetch("tree"),
-          docs_note_ids: documentation.fetch("linked_notes").map(&:id),
-          docs_home_url: documentation.fetch("home_url"),
+          docs_tree: documentation ? documentation.fetch("tree") : [],
+          docs_note_ids: documentation ? documentation.fetch("linked_notes").map(&:id) : [],
+          docs_home_url: documentation&.fetch("home_url"),
           portfolio: portfolio,
           custom_tabs: custom_tabs,
           diagnostics: @diagnostics
@@ -136,6 +138,22 @@ module JekyllObsidian
         end
         add_builtin(items, "favorites", "Favorites", @url_builder.href("/favorites/"), @favorites,
           note_ids: [], routes: ["/favorites/"])
+        add_custom_tab_items(items, custom_tabs)
+        items
+      end
+
+      def kb_items(custom_tabs)
+        items = []
+        root = directory_index(".")
+        add_builtin(
+          items,
+          "home",
+          LocalizedCompiler::MESSAGE_DEFAULTS.fetch("atlas"),
+          @url_builder.href("/"),
+          true,
+          note_ids: root ? [root.id] : [],
+          routes: ["/"]
+        )
         add_custom_tab_items(items, custom_tabs)
         items
       end

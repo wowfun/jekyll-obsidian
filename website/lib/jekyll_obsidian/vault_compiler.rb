@@ -63,16 +63,15 @@ module JekyllObsidian
       ar be bg ca cs da de en eo es eu fa fr gr hbs he hu id it ja kh ko nl pl
       pt ro ru th tr uk uz vi zh-CN zh-HK zh-TW
     ]).freeze
+    DEFAULT_FEATURES = {
+      "search" => true, "tags" => false, "feed" => false,
+      "graph" => true, "relations" => true, "previews" => true, "outline" => true, "favorites" => false, "reading_time" => true
+    }.freeze
     THEME_FEATURE_DEFAULTS = {
-      "minimal" => {
-        "search" => true, "tags" => true, "feed" => true,
-        "graph" => true, "relations" => true, "previews" => true, "outline" => true, "favorites" => false, "reading_time" => true
-      },
-      "docs" => {
-        "search" => true, "tags" => false, "feed" => false,
-        "graph" => true, "relations" => true, "previews" => true, "outline" => true, "favorites" => false, "reading_time" => true
-      },
-    }.transform_values(&:freeze).freeze
+      "minimal" => DEFAULT_FEATURES.merge("tags" => true, "feed" => true).freeze,
+      "docs" => DEFAULT_FEATURES,
+      "kb" => DEFAULT_FEATURES
+    }.freeze
     MutableNote = Struct.new(
       :id,
       :entry,
@@ -130,6 +129,7 @@ module JekyllObsidian
     MAX_TRANSCLUSION_DEPTH = 16
     MAX_TRANSCLUSION_INSTANCES = 256
     MAX_TRANSCLUSION_BYTES = 2 * 1024 * 1024
+    MAX_IMPLICIT_MENTIONS_PER_TARGET = 30
 
     def self.compile(request)
       prepare(request).compile
@@ -386,9 +386,12 @@ module JekyllObsidian
         "mode" => "summary", "max_entries" => nil, "excerpt_length" => 240, "content_types" => []
       })
       @feed_config = output_options("feed", @config.feed, { "max_entries" => nil })
-      @home_config = output_options("home", @config.home, { "recent_posts_limit" => 6, "layout" => "recent", "hide_tab_sources" => false })
+      @home_config = output_options("home", @config.home, {
+        "recent_posts_limit" => 6, "layout" => "recent", "hide_tab_sources" => false, "graph" => true
+      })
       @blog_config = output_options("blog", @config.blog, { "page_size" => nil, "utc_offset" => nil, "timeline_granularity" => "month", "ledger_group_by" => "year", "export_max_days" => 7, "facets" => { "source" => "source/", "topic" => "topics/" } })
       validate_output_option(@home_config, "home", "hide_tab_sources", false) { |value| value == true || value == false }
+      validate_output_option(@home_config, "home", "graph", true) { |value| value == true || value == false }
       validate_output_option(@home_config, "home", "layout", "recent") { |value| %w[recent archive].include?(value) }
       validate_output_option(@blog_config, "blog", "page_size", nil) { |value| value.nil? || (value.is_a?(Integer) && value.between?(1, 100)) }
       validate_output_option(@blog_config, "blog", "utc_offset", nil) { |value| value.nil? || value.is_a?(String) && value.match?(/\A[+-](?:0\d|1[0-4]):[0-5]\d\z/) }
@@ -459,6 +462,7 @@ module JekyllObsidian
         @theme = "minimal"
       end
 
+      @concepts = BuiltInThemes.concepts?(@theme)
       overrides = @config.features
       unless overrides.nil? || overrides.is_a?(Hash)
         error("invalid_features", "features must be a mapping of supported feature names to YAML booleans")
@@ -1619,6 +1623,56 @@ module JekyllObsidian
       end
     end
 
+    def compute_corpus_only_flags
+      source_globs = @content.fetch("corpus_only_globs")
+      workspace_globs = Array(@config.workspace_corpus_only_globs)
+      root_source = @normalized_source_prefix.empty? || @normalized_source_prefix == "."
+      @notes.values.to_h do |note|
+        workspace_path = root_source ? note.id : "#{@normalized_source_prefix}/#{note.id}"
+        flag = note.properties["corpus_only"] == true ||
+          matches_corpus_glob?(note.id, source_globs) ||
+          matches_corpus_glob?(workspace_path, workspace_globs)
+        [note.id, flag]
+      end
+    end
+
+    def matches_corpus_glob?(path, patterns)
+      patterns.any? { |pattern| File.fnmatch?(pattern, path, File::FNM_PATHNAME | File::FNM_EXTGLOB) }
+    end
+
+    def build_public_auto_linker(corpus_only_flags)
+      lexicon = @notes.each_with_object({}) do |(id, note), entries|
+        next if corpus_only_flags.fetch(id)
+
+        entries[id] = { "aliases" => note.properties["aliases"], "route_href" => @url_builder.href(note.route) }
+      end
+      AutoLinker.new(lexicon)
+    end
+
+    def explicit_body_targets_for(note)
+      note.occurrences.filter_map do |occ|
+        next if %i[frontmatter_property frontmatter_topic].include?(occ.syntax)
+        next unless occ.resolved_type == :note && !occ.unresolved
+
+        occ.target_id
+      end.uniq
+    end
+
+    def finalize_implicit_mention_cards(mentions_by_target)
+      mentions_by_target.transform_values do |by_source|
+        by_source.map do |source_id, info|
+          src = @notes.fetch(source_id)
+          {
+            "id" => src.id,
+            "title" => src.title,
+            "url" => @url_builder.href(src.route),
+            "count" => info.fetch(:count),
+            "snippet" => info.fetch(:snippet)
+          }
+        end.sort_by { |card| [-card.fetch("count"), card.fetch("id")] }.first(MAX_IMPLICIT_MENTIONS_PER_TARGET)
+      end
+    end
+
     def merge_content_features
       content_features = {
         "math" => @notes.values.any? { |note| note.feature_flags["math"] },
@@ -1977,13 +2031,45 @@ module JekyllObsidian
       backlinks = relation_index(:link)
       embedded_by = relation_index(:embed)
       direct = @relations.group_by(&:source_id)
+      corpus_only_flags = @concepts ? compute_corpus_only_flags : {}
+      auto_linker = @concepts ? build_public_auto_linker(corpus_only_flags) : nil
+      auto_linker = nil if auto_linker&.empty?
+      collect_mentions = auto_linker && @features.fetch("relations")
+      mentions_by_target = Hash.new { |h, target_id| h[target_id] = {} }
 
-      notes = @notes.values.sort_by(&:id).map do |note|
+      sorted_notes = @notes.values.sort_by(&:id)
+      rendered = sorted_notes.map do |note|
         context = TransclusionContext.new(host_id: note.id, sequence: 0, instances: 0, bytes: 0)
         fragment = render_with_transclusions(note.id, [], context, depth: 0)
         presentation = tab_landing_presentation(note, fragment)
-        content = context.host_html && presentation.empty? ? context.host_html : fragment.to_html
+        autolinked = false
+        if auto_linker && !note.external_document
+          note_mentions = collect_mentions ? {} : nil
+          autolinked = auto_linker.decorate_fragment!(
+            source_id: note.id,
+            fragment: fragment,
+            existing_target_ids: explicit_body_targets_for(note),
+            mentions_out: note_mentions
+          )
+          if note_mentions
+            note_mentions.each do |target_id, info|
+              mentions_by_target[target_id][note.id] = info
+            end
+          end
+        end
         assert_block_anchors_rendered(note, fragment)
+        minutes = ReadingTime.minutes(fragment)
+        security = content_security_needs(fragment)
+        if @concepts && note.has_h1 && (heading = extract_kb_heading(fragment))
+          presentation["lead_h1_html"] = heading
+        end
+        content = context.host_html && presentation.empty? && !autolinked ? context.host_html : fragment.to_html
+        [note, presentation, content, minutes, security]
+      end
+
+      implicit_by_target = collect_mentions ? finalize_implicit_mention_cards(mentions_by_target) : {}
+
+      notes = rendered.map do |note, presentation, content, minutes, security|
         PublishedNote.new(
           id: note.id,
           title: note.title,
@@ -1998,7 +2084,7 @@ module JekyllObsidian
             image_urls: published_markdown_image_urls(note)
           ),
           authored_text: note.authored_text,
-          reading_time_minutes: ReadingTime.minutes(fragment),
+          reading_time_minutes: minutes,
           preview: note.preview,
           outline: note.outline.reject { |heading| heading.fetch("id") == presentation["hidden_title_id"] },
           updated: note.updated,
@@ -2011,7 +2097,7 @@ module JekyllObsidian
           has_h1: note.has_h1,
           presentation: presentation,
           feature_flags: note.feature_flags,
-          content_security: content_security_needs(fragment),
+          content_security: security,
           image_url: published_image_url(note),
           source_url: note.properties["source_url"] || note.properties["source"],
           source_links: published_source_links(note),
@@ -2019,7 +2105,9 @@ module JekyllObsidian
           related: published_related_cards(note),
           links: relation_cards(direct.fetch(note.id, []).select { |item| item.kind == :link && item.property != "related" }),
           backlinks: relation_cards(backlinks.fetch(note.id, []), source: true),
-          embedded_by: relation_cards(embedded_by.fetch(note.id, []), source: true)
+          embedded_by: relation_cards(embedded_by.fetch(note.id, []), source: true),
+          implicit_mentions: implicit_by_target.fetch(note.id, []),
+          corpus_only: corpus_only_flags.fetch(note.id, false)
         )
       end
       graph_edges = graph_edges_for(relations)
@@ -2032,6 +2120,16 @@ module JekyllObsidian
         graph_edges: graph_edges,
         graph_degrees: graph_degrees_for(notes, graph_edges)
       )
+    end
+
+    # Keep headings that need locale URL rewriting in the page body.
+    def extract_kb_heading(fragment)
+      first = fragment.children.find { |child| !child.text? || !child.text.strip.empty? }
+      return unless first&.name == "h1"
+      return if first.css("[href], [src]").any? { |el| el["src"] || !el["href"].to_s.start_with?("#") }
+
+      first["class"] = (first["class"].to_s.split | ["note-title"]).join(" ")
+      first.remove.to_html
     end
 
     # Apply landing-page presentation to this page's final fragment only. The
@@ -2095,11 +2193,30 @@ module JekyllObsidian
       )
     end
 
+    # A plain category can name a unique public note, independently of how
+    # other notes spell their categories. It never creates a graph edge.
+    def category_notes
+      @category_notes ||= @notes.values.each_with_object({}) do |note, index|
+        [note.title, File.basename(note.id, NOTE_EXTENSION)].each do |name|
+          key = name.unicode_normalize(:nfc).downcase(:fold)
+          index[key] = index.fetch(key, note).equal?(note) ? note : nil
+        end
+      end
+    end
+
     def published_topics(note)
       note.topics.filter_map do |topic|
         occurrence = topic.occurrence
         unless occurrence
-          next({ "kind" => topic.kind, "name" => topic.name })
+          value = { "kind" => topic.kind, "name" => topic.name }
+          if @concepts && topic.kind == "category"
+            target = category_notes[topic.name.unicode_normalize(:nfc).downcase(:fold)]
+            if target
+              value["url"] = @url_builder.href(target.route)
+              value["target_id"] = target.id
+            end
+          end
+          next value
         end
 
         target = @notes[occurrence.target_id]
@@ -2107,6 +2224,7 @@ module JekyllObsidian
         value = { "kind" => topic.kind, "name" => name }
         if target && !occurrence.unresolved
           value["url"] = occurrence_href(target.route, occurrence)
+          value["target_id"] = target.id if @concepts && topic.kind == "category"
         end
         value
       end.uniq

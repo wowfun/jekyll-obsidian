@@ -1,0 +1,81 @@
+{% assign ui = page.website.i18n.messages | default: site.data.website_message_defaults %}
+{% assign groups = page.website.theme_data.kb_groups %}
+{% assign corpus_cards = page.website.theme_data.kb_corpus_cards %}
+
+<section class="kb-atlas">
+  {% unless page.website.kind == 'home' and page.website.id %}
+    <header class="kb-atlas__hero">
+      <div class="kb-atlas__title-block">
+        <h1 class="kb-atlas__title">{{ page.title | default: site.title | escape }}</h1>
+        {% if site.description and site.description != '' %}
+          <p class="kb-atlas__lead">{{ site.description | escape }}</p>
+        {% endif %}
+      </div>
+    </header>
+  {% endunless %}
+
+  {% if page.website.features.graph %}
+    <section class="kb-atlas__graph-panel" aria-labelledby="kb-atlas-graph-heading">
+      <header class="kb-atlas__section-head">
+        <h2 id="kb-atlas-graph-heading">{{ ui.interactive_graph | default: 'Interactive graph' | escape }}</h2>
+        <button class="kb-atlas__expand-btn" type="button" data-graph-open="global">{{ ui.open_full_screen | default: 'Open full screen' | escape }}</button>
+      </header>
+      {% include website/graph-view.html mode="global" standalone=true %}
+    </section>
+  {% endif %}
+
+  <section class="kb-ledger-section" aria-labelledby="kb-ledger-heading">
+    <header class="kb-atlas__section-head">
+      <h2 id="kb-ledger-heading">{{ ui.concept_lexicon | default: 'Concept lexicon' | escape }}</h2>
+    </header>
+    {% if groups.size == 0 %}<p>{{ ui.home_atlas_empty | escape }}</p>{% endif %}
+    {% for group in groups %}
+      <section class="kb-category-block" id="{{ group.anchor | escape }}">
+        <header class="kb-category-block__head">
+          <h3 class="kb-category-block__title">
+            {% if group.url %}
+              <a class="website-link"{% if group.target_id %} data-note-id="{{ group.target_id | escape }}"{% endif %} href="{{ group.url | escape }}">{{ group.name | escape }}</a>
+            {% elsif group.is_general %}
+              {{ ui.concepts | default: 'Concepts' | escape }}
+            {% else %}
+              {{ group.name | escape }}
+            {% endif %}
+          </h3>
+          <span class="kb-category-block__count">{{ group.entries.size }}</span>
+        </header>
+        <div class="kb-ledger">
+          {% for entry in group.entries %}
+            <article class="kb-ledger__row">
+              <div class="kb-ledger__term">
+                <a class="kb-ledger__link website-link" data-note-id="{{ entry.id | escape }}" href="{{ entry.url | escape }}">{{ entry.title | escape }}</a>
+                {% if entry.aliases.size > 0 %}
+                  <span class="kb-ledger__aliases">{{ entry.aliases | join: ' · ' | escape }}</span>
+                {% endif %}
+              </div>
+              <p class="kb-ledger__definition">{{ entry.summary | escape }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endfor %}
+
+    {% if corpus_cards.size > 0 %}
+      <section class="kb-category-block kb-category-block--corpus" id="kb-corpus">
+        <header class="kb-category-block__head">
+          <h3 class="kb-category-block__title">{{ ui.corpus_notes | default: 'Corpus notes' | escape }}</h3>
+          <span class="kb-category-block__count">{{ corpus_cards.size }}</span>
+        </header>
+        <div class="kb-ledger">
+          {% for entry in corpus_cards %}
+            <article class="kb-ledger__row">
+              <div class="kb-ledger__term">
+                <a class="kb-ledger__link" href="{{ entry.url | escape }}">{{ entry.title | escape }}</a>
+              </div>
+              <p class="kb-ledger__definition">{{ entry.summary | escape }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </section>
+</section>

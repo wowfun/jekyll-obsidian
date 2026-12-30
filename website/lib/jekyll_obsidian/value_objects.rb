@@ -140,7 +140,9 @@ module JekyllObsidian
     :related,
     :links,
     :backlinks,
-    :embedded_by
+    :embedded_by,
+    :implicit_mentions,
+    :corpus_only
   )
 
   PublishedSiteModel = ImmutableRecord.define(

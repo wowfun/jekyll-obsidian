@@ -17,8 +17,10 @@ const result = await esbuild.build({
   entryPoints: {
     minimal: "src/frontend/entries/minimal.ts",
     docs: "src/frontend/entries/docs.ts",
+    kb: "src/frontend/entries/kb.ts",
     "favicon-minimal": "src/frontend/themes/favicon-minimal.svg",
     "favicon-docs": "src/frontend/themes/favicon-docs.svg",
+    "favicon-kb": "src/frontend/themes/favicon-kb.svg",
     "color-scheme-bootstrap": "src/frontend/color-scheme-bootstrap.ts",
     "page-navigation": "src/frontend/page-navigation.ts",
     search: "src/frontend/search.ts",
@@ -111,9 +113,13 @@ const themeSources = {
   docs: {
     entry: "src/frontend/entries/docs.ts",
     ownedEntries: ["src/frontend/page-navigation.ts"]
+  },
+  kb: {
+    entry: "src/frontend/entries/kb.ts",
+    ownedEntries: ["src/frontend/page-navigation.ts"]
   }
 };
-// Both themes ship these conditional imports and their static dependencies.
+// All themes ship these conditional imports and their static dependencies.
 // They are not roots of the synchronous initial-load closure.
 const lazySources = ["archive-filters", "favorite-controls", "code-block-copy", "media-viewer"]
   .map(name => `src/frontend/${name}.ts`);

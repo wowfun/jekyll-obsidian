@@ -506,6 +506,26 @@ class JekyllAdapterTest < Minitest::Test
     assert_match(/Built by.*Jekyll Obsidian.*·.*MIT License.*·.*#{site.time.strftime("%Y")}/m, index)
   end
 
+  def test_kb_can_omit_the_home_graph_without_disabling_note_graphs
+    install_project_layout
+    vault = File.join(@temporary_root, "vault")
+    File.write(File.join(vault, "alpha.md"), "---\npublish: true\n---\n[[beta]]")
+    File.write(File.join(vault, "beta.md"), "---\npublish: true\n---\nBeta")
+    configured = website_config.merge("theme" => "kb", "home" => { "graph" => false })
+
+    %w[authored generated].each do |kind|
+      File.delete(File.join(vault, "index.md")) if kind == "generated"
+      build_site("website" => configured).process
+      home = Nokogiri::HTML5(File.read(File.join(destination, "index.html")))
+      assert home.at_css(".kb-ledger"), kind
+      assert_empty home.css('.kb-atlas__graph-panel, [data-global-graph-view], [data-graph-open], [data-dialog="graph-global"], meta[name="website:graph"]'), kind
+      note = Nokogiri::HTML5(File.read(File.join(destination, "alpha", "index.html")))
+      assert note.at_css("[data-local-graph-section]"), kind
+      assert note.at_css('[data-dialog="graph-global"]'), kind
+      assert File.file?(File.join(destination, "assets", "website", "graph.v1.json")), kind
+    end
+  end
+
   def test_real_themes_render_graph_ui_only_for_cross_note_relations
     File.write(File.join(@temporary_root, "vault", "index.md"), <<~MARKDOWN)
       ---
@@ -2166,7 +2186,7 @@ class JekyllAdapterTest < Minitest::Test
   end
 
   def theme_manifest_entries(bootstrap = "color-scheme.js")
-    %w[minimal docs].to_h do |theme|
+    JekyllObsidian::BuiltInThemes::IDS.to_h do |theme|
       assets = { "js" => "#{theme}.js", "color_scheme" => bootstrap, "favicon" => "#{theme}.svg" }
       [theme, assets.merge("files" => assets.values)]
     end
@@ -2189,7 +2209,7 @@ class JekyllAdapterTest < Minitest::Test
 
   def install_project_layout
     project_root = File.expand_path("../..", __dir__)
-    %w[website-minimal website-docs website-redirect].each do |layout|
+    %w[website-minimal website-docs website-kb website-redirect].each do |layout|
       FileUtils.cp(File.join(project_root, "_layouts", "#{layout}.html"), File.join(@site_root, "_layouts", "#{layout}.html"))
     end
     FileUtils.mkdir_p(File.join(@site_root, "_includes"))

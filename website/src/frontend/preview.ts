@@ -1,3 +1,4 @@
+import { getOverlayRoot } from "./vendor/pretty-aui/core/dom.js";
 import {
   createHoverPreviewController,
   type MountedPreviewCard,
@@ -13,6 +14,37 @@ let dispose: (() => void) | undefined;
 async function loadCatalog(signal: AbortSignal): Promise<PreviewCatalog> {
   const payload = parseCatalogPayload(await fetchJson(requireSiteUrl("preview"), signal, 8_388_608));
   return new Map(payload.notes.map((note) => [note.id, note]));
+}
+
+// Sanitization retains the definition pairs and verified links, but strips
+// layout wrappers and artwork. Rebuild those from the host's own templates.
+function formatPreviewProperties(fragment: DocumentFragment): boolean {
+  const list = fragment.querySelector("dl[data-preview-metadata]");
+  if (!list) return false;
+  const icons = new Map(Array.from(
+    document.querySelectorAll<HTMLTemplateElement>("template[data-property-icon]"),
+    template => [template.dataset.propertyIcon, template.content] as const
+  ));
+  const rows = document.createDocumentFragment();
+  let hasDescription = false;
+  for (const key of list.querySelectorAll<HTMLElement>(":scope > dt")) {
+    const value = key.nextElementSibling;
+    if (value?.tagName !== "DD") continue;
+    const name = key.textContent.trim();
+    if (name === "description") hasDescription = true;
+    const icon = icons.get(key.dataset.propertyKind ?? "text");
+    if (icon) key.prepend(icon.cloneNode(true));
+    const row = document.createElement("div");
+    row.className = "note-properties__row";
+    row.dataset.propertyName = name;
+    row.append(key, value);
+    rows.append(row);
+  }
+  list.className = "note-properties";
+  list.setAttribute("data-note-properties", "");
+  list.replaceChildren(rows);
+  if (!list.childElementCount) list.remove();
+  return hasDescription;
 }
 
 function mountPreviewCard(ctx: PreviewCardMountContext): MountedPreviewCard {
@@ -59,13 +91,16 @@ function mountPreviewCard(ctx: PreviewCardMountContext): MountedPreviewCard {
 
   surface.append(header, body);
   surface.dataset.open = "true";
-  (ctx.anchor.closest("dialog[open]") ?? document.body).appendChild(surface);
+  getOverlayRoot(ctx.anchor).appendChild(surface);
 
   const truncatedLabel = document.querySelector<HTMLElement>('meta[name="website:preview"]')?.dataset.truncatedLabel;
   return {
     surface,
     scrollBody: body,
     setBodyFragment(fragment, truncated) {
+      if (formatPreviewProperties(fragment)) {
+        header.querySelector(".aui-hover-preview__description")?.remove();
+      }
       body.replaceChildren(fragment);
       if (truncated && truncatedLabel) {
         const notice = document.createElement("p");
@@ -93,6 +128,9 @@ export function initialisePreviews(): () => void {
   const controller = createHoverPreviewController({
     root: document,
     anchorSelector: PREVIEW_ANCHOR_SELECTOR,
+    ...(document.body.classList.contains("theme-kb")
+      ? { metadataSelector: ".kb-entry-header > dl[data-note-properties]" }
+      : {}),
     loadCatalog,
     mountCard: mountPreviewCard,
   });
