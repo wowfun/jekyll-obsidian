@@ -1607,7 +1607,7 @@
   .outline-list a[aria-current="location"]::before {
     position: absolute;
     inset-block: 0.42rem;
-    inset-inline-start: -0.7rem;
+    inset-inline-start: 0;
     inline-size: 2px;
     background: var(--violet);
     content: "";
