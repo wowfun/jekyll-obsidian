@@ -27,6 +27,7 @@ export interface SanitizedPreviewResult {
     readonly fragment: DocumentFragment;
     readonly nodeCount: number;
     readonly truncated: boolean;
+    readonly metadataOmitted: boolean;
 }
 export declare function sanitizePreviewFragment(html: string, options?: SanitizePreviewOptions): SanitizedPreviewResult;
 export declare function readBoundedHtmlResponse(response: Response, options?: {

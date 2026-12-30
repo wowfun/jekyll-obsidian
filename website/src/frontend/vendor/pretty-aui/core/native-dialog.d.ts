@@ -13,6 +13,8 @@ export interface DialogBehaviorHandle extends Destroyable {
     restoreMovableContent(): void;
 }
 export interface NativeDialogBehaviorOptions {
+    /** When supplied, move the dialog to this parent just before opening. */
+    resolveMountHost?: (opener?: HTMLElement | null) => ParentNode;
     dialog: HTMLDialogElement;
     contentHost?: HTMLElement | null;
     template?: HTMLTemplateElement | null;
