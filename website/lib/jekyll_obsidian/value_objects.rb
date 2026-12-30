@@ -88,7 +88,8 @@ module JekyllObsidian
     :tag_labels,
     :tag_aliases,
     :hidden_tags,
-    :html
+    :html,
+    :workspace_corpus_only_globs
   )
 
   BuildRequest = ImmutableRecord.define(:snapshot, :config, :tab_memberships, :reference_time)

@@ -86,6 +86,27 @@ class CliPreviewTest < Minitest::Test
       File.write(config_path, YAML.dump(config))
       File.write(File.join(root, "website", "docs", "index.md"), "---\npublish: true\n---\n# Recovered content\n")
       wait_for(log_path) { http_body(uri)&.include?("Recovered content") }
+
+      File.write(File.join(root, "website", "docs", "Excerpt.md"), "---\npublish: true\n---\n# Excerpt\n")
+      config["website"]["theme"] = "kb"
+      File.write(config_path, YAML.dump(config))
+      excerpt = URI.join(uri, "Excerpt/")
+      wait_for(log_path) { http_body(excerpt)&.include?('class="theme-kb"') }
+      refute_includes http_body(excerpt), "kb-corpus-badge"
+
+      # Only manifest changes follow, including a change in which file takes precedence.
+      globs = 'corpus_only_globs = ["website/docs/Excerpt.md"]'
+      File.write(File.join(root, ".cnx.toml"), globs)
+      wait_for(log_path) { http_body(excerpt)&.include?("kb-corpus-badge") }
+      manifest = File.join(root, ".agents/config/cognexus/config.toml")
+      FileUtils.mkdir_p(File.dirname(manifest))
+      File.write(manifest, "corpus_only_globs = []")
+      wait_for(log_path) { http_body(excerpt)&.include?("kb-corpus-badge") == false }
+      File.write(manifest, globs)
+      wait_for(log_path) { http_body(excerpt)&.include?("kb-corpus-badge") }
+      File.delete(File.join(root, ".cnx.toml"))
+      File.delete(manifest)
+      wait_for(log_path) { http_body(excerpt)&.include?("kb-corpus-badge") == false }
     ensure
       if pid
         # Windows INT broadcasts a console event; terminate only this child.

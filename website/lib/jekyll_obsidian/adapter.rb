@@ -10,6 +10,7 @@ require "tmpdir"
 require "jekyll"
 require_relative "../jekyll_obsidian"
 require_relative "workspace_layout"
+require_relative "cognexus_config"
 require_relative "template_filters"
 require_relative "git_history"
 
@@ -18,7 +19,7 @@ Liquid::Template.register_filter(JekyllObsidian::TemplateFilters)
 module JekyllObsidian
   module Adapter
     BUNDLED_FEATURE_IDS = %w[search graph previews math mermaid].freeze
-    CONFIG_KEYS = %w[source syntax_profile theme repository edit_branch content features html i18n comments analytics contacts footer navigation search feed home blog properties].freeze
+    CONFIG_KEYS = %w[source syntax_profile theme cognexus repository edit_branch content features html i18n comments analytics contacts footer navigation search feed home blog properties].freeze
     GIT_FIRST_COMMIT_CACHE_VERSION = 2
     GITHUB_MARKDOWN_MANIFEST_INPUT = "JEKYLL_OBSIDIAN_GITHUB_MARKDOWN_MANIFEST_IN"
     GITHUB_MARKDOWN_MANIFEST_OUTPUT = "JEKYLL_OBSIDIAN_GITHUB_MARKDOWN_MANIFEST_OUT"
@@ -175,7 +176,10 @@ module JekyllObsidian
 
       source = configured.key?("source") ? configured["source"] : WorkspaceLayout::DEFAULT_SOURCE
       layout = resolve_workspace_layout(site, source)
+      cognexus = configured.fetch("cognexus", true)
+      fatal("website.cognexus must be a boolean") unless [true, false].include?(cognexus)
       website = {
+        "cognexus" => cognexus,
         "source" => layout.source,
         "syntax_profile" => configured.fetch("syntax_profile", "ofm@1"),
         "theme" => configured.fetch("theme", "minimal"),
@@ -387,6 +391,17 @@ module JekyllObsidian
       repository = repository_identity(site, layout)
       Jekyll.logger.warn("Website:", "repository identity unavailable; GitHub collaboration links are hidden") unless repository
       website = site.config.fetch("website")
+      environment = ENV.fetch("JEKYLL_ENV", "development")
+      corpus_only_globs = if website.fetch("cognexus")
+        begin
+          CognexusConfig.corpus_only_globs(workspace_root: layout.workspace_root, website_source: layout.source,
+            production: environment == "production", theme: website.fetch("theme"))
+        rescue ArgumentError => exception
+          fatal(exception.message) if environment == "production"
+          Jekyll.logger.warn("Website:", exception.message)
+          []
+        end
+      end
       request = BuildRequest.new(
         reference_time: reference_time,
         snapshot: build_snapshot(layout),
@@ -415,7 +430,8 @@ module JekyllObsidian
           properties: website.fetch("properties"),
           repository: repository.to_s,
           edit_branch: website.fetch("edit_branch"),
-          environment: ENV.fetch("JEKYLL_ENV", "development")
+          environment: environment,
+          workspace_corpus_only_globs: corpus_only_globs
         )
       )
       ensure_runtime_directory!(layout.application_cache_root, "Application cache")

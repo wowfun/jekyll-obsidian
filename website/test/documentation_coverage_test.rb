@@ -24,6 +24,7 @@ class DocumentationCoverageTest < Minitest::Test
     "source" => ["Customization.md", "Site identity", "`website.source`"],
     "syntax_profile" => ["Publishing.md", "Publication defaults", "`website.syntax_profile`"],
     "theme" => ["Customization.md", "Site themes", "`website.theme`"],
+    "cognexus" => ["Publishing.md", "Repositories with CogNexus", "`website.cognexus: false`"],
     "repository" => ["Customization.md", "Site identity", "`website.repository`"],
     "edit_branch" => ["Customization.md", "Site identity", "`website.edit_branch`"],
     "content" => ["Publishing.md", "Publication defaults", "`website.content.publish_by_default`"],

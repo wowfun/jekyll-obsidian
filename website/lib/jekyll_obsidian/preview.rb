@@ -32,6 +32,7 @@ module JekyllObsidian
         end
       end.tap(&:start)
       refresh_content_listener
+      manifest = manifest_revision
       rebuild(origin, initial: true)
       server_thread = Thread.new { server.start }
       @output.puts "Serving #{origin}#{@baseurl}/"
@@ -39,6 +40,7 @@ module JekyllObsidian
       until @stopping
         raise Runtime::Error, "preview server stopped" unless server_thread.alive?
         event = @events.pop(timeout: 0.25)
+        event ||= :manifest if manifest != manifest_revision
         unless @content_listener
           refresh_content_listener
           event ||= :content if @content_listener
@@ -51,6 +53,7 @@ module JekyllObsidian
           break unless @events.pop(timeout: remaining)
         end
         refresh_content_listener
+        manifest = manifest_revision
         rebuild(origin, initial: false)
       end
     ensure
@@ -71,8 +74,21 @@ module JekyllObsidian
       nil
     end
 
+    # Check only the two optional paths. A recursive listener on the repository
+    # root would also watch dependencies and the preview's own build output.
+    def manifest_revision
+      return unless @watch_cognexus
+
+      path, stat = CognexusConfig.find_manifest(@runtime.root)
+      [path, stat.ino, stat.size, stat.mtime, stat.ctime] if stat
+    rescue SystemCallError => error
+      error.errno
+    end
+
     def refresh_content_listener
-      source_root = @runtime.source_root
+      config = @runtime.configuration
+      @watch_cognexus = config.dig("website", "cognexus") != false
+      source_root = @runtime.source_root(config)
       return if source_root == @watched_root
 
       next_listener = Listen.to(source_root, ignore: CONTENT_IGNORE) { mark_dirty }.tap(&:start)

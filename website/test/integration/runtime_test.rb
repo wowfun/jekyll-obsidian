@@ -19,6 +19,87 @@ class RuntimeTest < Minitest::Test
     FileUtils.remove_entry(@root)
   end
 
+  def test_private_cognexus_vault_can_preview_and_requires_an_explicit_production_override
+    File.write(File.join(@root, ".cnx.toml"), <<~TOML)
+      visibility = "private"
+      [publish_profile]
+      visibility = "public"
+    TOML
+    assert_equal File.join(@root, "website/docs"), @runtime.source_root
+    build(environment: "development")
+    assert_includes File.read(File.join(@runtime.destination, "index.html")), "Welcome"
+
+    error = assert_raises(Jekyll::Errors::FatalException) { build }
+    assert_includes error.message, 'visibility="private"'
+    config = YAML.safe_load_file(@runtime.config_path)
+    config["website"]["cognexus"] = false
+    File.write(@runtime.config_path, YAML.dump(config))
+    build
+    assert_includes File.read(File.join(@runtime.destination, "index.html")), "Welcome"
+  end
+
+  def test_cognexus_production_requires_a_public_manifest_covering_the_source
+    manifest = File.join(@root, ".cnx.toml")
+    {
+      %(visibility = "public"\nindex_roots = ["notes"]) => "does not cover website.source",
+      'index_roots = ["website/docs"]' => "visibility=nil",
+      'visibility = ' => ".cnx.toml"
+    }.each do |toml, reason|
+      File.write(manifest, toml)
+      error = assert_raises(Jekyll::Errors::FatalException) { build }
+      assert_includes error.message, reason
+      build(environment: "development")
+    end
+  end
+
+  def test_only_the_kb_theme_consumes_cognexus_corpus_globs
+    { '["../notes/**"]' => "relative patterns", "[false]" => "non-empty strings" }.each do |globs, reason|
+      File.write(File.join(@root, ".cnx.toml"), %(visibility = "public"\ncorpus_only_globs = #{globs}))
+      build(theme: "minimal")
+      build(theme: "docs")
+      error = assert_raises(Jekyll::Errors::FatalException) { build(theme: "kb") }
+      assert_includes error.message, reason
+      build(theme: "kb", environment: "development")
+    end
+  end
+
+  def test_cognexus_uses_workspace_paths_alongside_source_relative_site_globs
+    dir = File.join(@root, ".agents/config/cognexus")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "config.toml"), <<~TOML)
+      visibility = """public"""
+      index_roots = ["website"]
+      corpus_only_globs = [
+        "website/*/clippings/**",
+        "**/raw/**",
+        "unrelated/topic.md",
+      ]
+    TOML
+    config = YAML.safe_load_file(@runtime.config_path)
+    config["website"]["content"] = { "corpus_only_globs" => ["./local/**"] }
+    File.write(@runtime.config_path, YAML.dump(config))
+    paths = %w[clippings/a clippings/sub/b raw/c sub/raw/d local/sub/e topic]
+    paths.each do |path|
+      file = File.join(@runtime.source_root, "#{path}.md")
+      FileUtils.mkdir_p(File.dirname(file))
+      File.write(file, "---\npublish: true\n---\n# #{path}")
+    end
+    build(theme: "kb")
+    paths.each do |path|
+      html = File.read(File.join(@runtime.destination, path, "index.html"))
+      assert_equal path != "topic", !!Nokogiri::HTML5.parse(html).at_css(".kb-corpus-badge"), path
+    end
+  end
+
+  def test_cognexus_does_not_follow_a_symlinked_control_file
+    target = File.join(@root, "private.toml")
+    File.write(target, 'visibility = "private"')
+    create_test_symlink(target, File.join(@root, ".cnx.toml"))
+    error = assert_raises(Jekyll::Errors::FatalException) { build }
+    assert_includes error.message, "symbolic link"
+    build(environment: "development")
+  end
+
   def test_initialized_host_builds_both_themes_without_reading_the_host_jekyll_site
     FileUtils.mkdir_p(File.join(@root, "_plugins"))
     File.write(File.join(@root, "_plugins", "unrelated.rb"), 'raise "host plugin must not load"')

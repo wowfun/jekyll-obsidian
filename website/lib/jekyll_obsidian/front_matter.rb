@@ -9,7 +9,7 @@ module JekyllObsidian
     XML_INVALID_CHARACTER = OutputText::INVALID_CHARACTER
     SUPPORTED = %w[
       publish title subtitle aliases tags author categories description permalink image cssclasses created updated
-      source_url source source_title content_type date published date_basis pinned nav_order nav_exclude tab tabs comments github_markdown related lang
+      source_url source source_title content_type date published date_basis pinned nav_order nav_exclude tab tabs comments github_markdown related lang corpus_only
     ].freeze
     JEKYLL_CONTROL_KEYS = %w[alias layout render_with_liquid].freeze
     ARRAY_PROPERTIES = %w[aliases tags author categories cssclasses].freeze
@@ -220,11 +220,11 @@ module JekyllObsidian
           else
             error("invalid_property", "nav_order must be an integer")
           end
-        when "nav_exclude"
+        when "nav_exclude", "corpus_only"
           if value == true || value == false
             properties[key] = value
           else
-            error("invalid_property", "nav_exclude must be a YAML boolean")
+            error("invalid_property", "#{key} must be a YAML boolean")
           end
         when "tab"
           normalized = validate_tab(value)

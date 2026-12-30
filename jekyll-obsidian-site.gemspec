@@ -28,5 +28,6 @@ Gem::Specification.new do |spec|
   spec.add_runtime_dependency "cgi", "~> 0.5"
   spec.add_runtime_dependency "nokogiri", "~> 1.18"
   spec.add_runtime_dependency "listen", "~> 3.10"
+  spec.add_runtime_dependency "tomlrb", "~> 3.0"
   spec.add_runtime_dependency "webrick", "~> 1.9"
 end

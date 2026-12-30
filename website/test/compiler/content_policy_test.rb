@@ -79,6 +79,14 @@ class ContentPolicyTest < Minitest::Test
     assert_equal "doc", policy.classify("journal/reference.md", "content_type" => "doc")
   end
 
+  def test_corpus_globs_require_nonempty_relative_patterns
+    [false, "clippings/**", [""], [nil], ["/abs/**"], ["C:\\abs\\**"], ["docs/../**"]].each do |invalid|
+      resolution = JekyllObsidian::ContentPolicy.resolve("corpus_only_globs" => invalid)
+      assert resolution.diagnostics.any? { |d| d.code == "invalid_content_config" && d.message.include?("corpus_only_globs") },
+        invalid.inspect
+    end
+  end
+
   def test_invalid_publication_directories_fail_closed
     wrong_type = JekyllObsidian::ContentPolicy.resolve("publish_by_default" => ".")
     missing_value = JekyllObsidian::ContentPolicy.resolve("publish_by_default" => nil)

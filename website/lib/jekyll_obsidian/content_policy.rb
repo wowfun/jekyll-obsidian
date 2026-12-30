@@ -10,7 +10,8 @@ module JekyllObsidian
       "publish_by_default" => [],
       "default_type" => "page",
       "directory_tags" => {},
-      "directories" => { "post" => ["blog"], "doc" => ["docs"] }
+      "directories" => { "post" => ["blog"], "doc" => ["docs"] },
+      "corpus_only_globs" => []
     )
     Resolution = ImmutableRecord.define(:policy, :diagnostics)
 
@@ -21,6 +22,28 @@ module JekyllObsidian
         Resolution.new(policy: new(settings), diagnostics: diagnostics)
       end
 
+      def corpus_globs(values)
+        raise ArgumentError, "corpus_only_globs must be an array of glob strings" unless values.is_a?(Array)
+
+        values.map do |value|
+          unless FrontMatter.valid_output_text?(value) && !value.strip.empty?
+            raise ArgumentError, "corpus_only_globs entries must be non-empty strings"
+          end
+          glob = value.tr("\\", "/").delete_prefix("./").unicode_normalize(:nfc)
+          if glob.empty? || glob.match?(%r{\A(?:[A-Za-z]:)?/}) || glob.split("/").include?("..")
+            raise ArgumentError, "corpus_only_globs entries must be relative patterns without traversal"
+          end
+          # FNM_PATHNAME needs a final wildcard after ** to include descendants.
+          if glob == "**"
+            "**/*"
+          elsif glob.end_with?("/**")
+            "#{glob}/*"
+          else
+            glob
+          end
+        end.uniq
+      end
+
       private
 
       def normalize(raw, diagnostics)
@@ -29,7 +52,7 @@ module JekyllObsidian
           return DEFAULT_SETTINGS
         end
         raw ||= {}
-        unknown = raw.keys.map(&:to_s) - %w[publish_by_default default_type directories directory_tags]
+        unknown = raw.keys.map(&:to_s) - %w[publish_by_default default_type directories directory_tags corpus_only_globs]
         unknown.sort.each do |key|
           diagnostics << diagnostic("invalid_content_config", "unknown content setting #{key.inspect}")
         end
@@ -46,6 +69,12 @@ module JekyllObsidian
         publish_by_default = normalize_publish_directories(raw, diagnostics)
         directory_tags = normalize_directory_tags(raw, diagnostics)
         directories = normalize_content_directories(raw, diagnostics)
+        corpus_only_globs = begin
+          corpus_globs(raw.fetch("corpus_only_globs") { raw.fetch(:corpus_only_globs, []) })
+        rescue ArgumentError => error
+          diagnostics << diagnostic("invalid_content_config", "content.#{error.message}")
+          []
+        end
         directories.fetch("post").product(directories.fetch("doc")).each do |post_directory, doc_directory|
           next unless directory_overlaps?(post_directory, doc_directory)
 
@@ -59,7 +88,8 @@ module JekyllObsidian
           "publish_by_default" => publish_by_default,
           "default_type" => default_type,
           "directory_tags" => directory_tags,
-          "directories" => directories
+          "directories" => directories,
+          "corpus_only_globs" => corpus_only_globs
         )
       end
 
