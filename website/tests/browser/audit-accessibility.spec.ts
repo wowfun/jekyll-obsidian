@@ -3,24 +3,60 @@ import { expect, test, type Locator } from "@playwright/test";
 import { archiveReady } from './archive-helpers';
 
 async function expectFocusIndicator(control: Locator) {
-  const unfocusedBorder = await control.evaluate(element => {
-    const field = element.closest('.search-box');
-    if (!field) return null;
-    (element as HTMLElement).blur();
-    return getComputedStyle(field).borderColor;
-  });
   await control.focus();
-  await expect.poll(() => control.evaluate((element, unfocusedBorder) => {
-    const visibleOutline = (target: Element) => {
-      const style = getComputedStyle(target);
-      return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
-    };
-    const field = element.closest('.search-box');
-    const fieldStyle = field && getComputedStyle(field);
-    const fieldFocus = fieldStyle && fieldStyle.borderColor !== unfocusedBorder;
-    return visibleOutline(element) || Boolean(field && (visibleOutline(field) || fieldFocus));
-  }, unfocusedBorder)).toBe(true);
+  await expect.poll(() => control.evaluate(element => {
+    const style = getComputedStyle(element);
+    return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2;
+  })).toBe(true);
 }
+
+async function expectFocusContrast(control: Locator) {
+  const contrast = await control.evaluate(element => {
+    const luminance = (rgb: string) => {
+      const [r, g, b] = rgb.match(/\d+/g)!.map(n => Number(n) / 255)
+        .map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const style = getComputedStyle(element);
+    const fill = style.backgroundColor;
+    const transparent = "rgba(0, 0, 0, 0)";
+    let surrounding = element.parentElement;
+    while (surrounding && getComputedStyle(surrounding).backgroundColor === transparent) {
+      surrounding = surrounding.parentElement;
+    }
+    if (!surrounding || fill === transparent) return 1;
+    const a = luminance(fill);
+    return Math.min(...[style.color, getComputedStyle(surrounding).backgroundColor].map(color => {
+      const b = luminance(color);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }));
+  });
+  expect(contrast).toBeGreaterThanOrEqual(3);
+}
+
+for (const theme of ["minimal", "docs", "kb"]) {
+  test('search focus stays distinct in both color schemes for ' + theme, async ({ page }) => {
+    await page.goto('/__site__/' + theme + '/');
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.locator("[data-search-input]")).toBeFocused();
+    for (const scheme of ["light", "dark"]) {
+      await page.evaluate(value => { document.documentElement.dataset.colorScheme = value; }, scheme);
+      await expectFocusContrast(page.locator(".search-box__icon"));
+    }
+  });
+}
+
+test('direct links focus stays distinct in both color schemes', async ({ page, isMobile }) => {
+  await page.goto('/__site__/kb/Auto%20Link/');
+  if (isMobile) await page.locator('[data-dialog-open="context"]').click();
+  const summary = page.locator('.relation-disclosure > summary:visible');
+  await summary.press("Enter");
+  await expect(summary).toBeFocused();
+  for (const scheme of ["light", "dark"]) {
+    await page.evaluate(value => { document.documentElement.dataset.colorScheme = value; }, scheme);
+    await expectFocusContrast(summary);
+  }
+});
 
 for (const forcedColors of ['none', 'active'] as const) {
   for (const theme of ['minimal', 'docs']) {
@@ -32,8 +68,18 @@ for (const forcedColors of ['none', 'active'] as const) {
         await expectFocusIndicator(page.locator(selector).first());
       }
       await page.locator('[data-search-open]').first().press('Enter');
-      await expectFocusIndicator(page.locator('[data-search-input]'));
-      await expectFocusIndicator(page.locator('dialog[data-dialog="search"] [data-dialog-close]'));
+      const input = page.locator('[data-search-input]');
+      const icon = page.locator('.search-box__icon');
+      await expect(input).toBeFocused();
+      const focused = await icon.evaluate(el => getComputedStyle(el).backgroundColor);
+      expect(focused).not.toBe("rgba(0, 0, 0, 0)");
+      await input.fill('CJK');
+      const result = page.locator('[data-search-results] a').first();
+      await expect(result).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(result).toBeFocused();
+      await expectFocusIndicator(result);
+      await expect(icon).not.toHaveCSS("background-color", focused);
     });
   }
   test(`graph, menus and archive controls keep visible keyboard focus with forced colors ${forcedColors}`, async ({ page, isMobile }) => {
@@ -54,7 +100,7 @@ for (const forcedColors of ['none', 'active'] as const) {
     await page.keyboard.press('ArrowRight');
     await expect(graph.locator('a.aui-graph__node-link[tabindex="0"]')).toBeFocused();
     expect(await graph.locator('a.aui-graph__node-link[tabindex="0"]').getAttribute('href')).not.toBe(first);
-    await expectFocusIndicator(graph.locator('[data-graph-fallback] summary'));
+    await expectFocusIndicator(graph.locator('[data-graph-open=global]'));
     await page.goto('/__site__/minimal-archive/');
     await archiveReady(page);
     await page.keyboard.press('Tab');
