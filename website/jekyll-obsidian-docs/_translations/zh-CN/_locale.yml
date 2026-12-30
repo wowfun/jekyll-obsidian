@@ -154,7 +154,6 @@ messages:
   opens_in_new_tab: 在新标签页中打开
   documentation_sequence: 文档顺序
   search_title: 搜索本站
-  close_search: 关闭搜索
   search_pages: 搜索页面
   search_placeholder: 标题、标签或正文
   search_initial: 打开搜索时载入索引。

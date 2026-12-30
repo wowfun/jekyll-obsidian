@@ -166,9 +166,13 @@ for (const theme of ["minimal", "docs"]) {
     await expect(dialog.locator('[data-search-status]')).toContainText('Edit your query');
     await input.fill('two');
     await expect(dialog).toHaveAttribute('data-search-ready', 'true');
-    await expect(dialog.locator('[data-search-results] a strong').first()).toHaveText('two');
-    await expect(dialog.locator('[data-search-results] a .search-result__excerpt').first()).not.toBeEmpty();
+    const first = dialog.locator('[data-search-results] a').first();
+    await expect(first.locator('strong')).toHaveText('two');
+    await expect(first.locator('.aui-search-dialog__result-excerpt')).not.toBeEmpty();
+    await expect(first).toHaveCSS('display', 'grid');
     await expect(input).toBeFocused();
+    await input.press('ArrowDown');
+    await expect(first).toBeFocused();
     expect(requests).toBe(2);
   });
 

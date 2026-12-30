@@ -176,7 +176,6 @@ module JekyllObsidian
       "opens_in_new_tab" => "opens in a new tab",
       "documentation_sequence" => "Documentation sequence",
       "search_title" => "Search this site",
-      "close_search" => "Close search",
       "search_pages" => "Search pages",
       "search_placeholder" => "Title, tag, or phrase",
       "search_initial" => "The index loads when search opens.",

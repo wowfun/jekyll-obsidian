@@ -66,10 +66,12 @@ for (const theme of ['minimal', 'docs']) {
       await expect(input).toHaveCSS('box-shadow', 'none');
       const field = page.locator('.search-box');
       await expect(field).toHaveCSS('outline-style', 'none');
-      const focusedBorder = await field.evaluate(node => getComputedStyle(node).borderColor);
-      await page.keyboard.press('Tab');
-      await expect(input).not.toBeFocused();
-      await expect(field).not.toHaveCSS('border-color', focusedBorder);
+      await expect(field).toHaveCSS('border-width', '0px');
+      const dialog = page.locator('dialog[data-dialog="search"]');
+      await expect(dialog.locator('[data-dialog-close]')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(search).toBeFocused();
     });
 
     test(`${theme} ${colorScheme} top header shares the page background`, async ({ page }) => {

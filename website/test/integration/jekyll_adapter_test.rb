@@ -1014,7 +1014,7 @@ class JekyllAdapterTest < Minitest::Test
     assert_operator document_order.index(byline), :<, document_order.index(heading)
   end
 
-  def test_search_navigation_uses_the_same_compiler_owned_items_as_the_header
+  def test_custom_tabs_appear_in_header_and_browse_but_not_in_search
     FileUtils.mkdir_p(File.join(@temporary_root, "vault", "about"))
     File.write(File.join(@temporary_root, "vault", "about", "index.md"), <<~MARKDOWN)
       ---
@@ -1035,13 +1035,17 @@ class JekyllAdapterTest < Minitest::Test
       link = item.at_css("a")
       [item["data-navigation-id"], link["href"], link.text, link["aria-current"]]
     end
-    search = document.css("[data-search-navigation] [data-navigation-id]").map do |item|
+    browse = document.css("template[data-dialog-template='browse'] [data-navigation-id]").map do |item|
       link = item.at_css("a")
       [item["data-navigation-id"], link["href"], link.text, link["aria-current"]]
     end
 
-    assert_equal header, search
-    assert_includes search, ["company", "/about/", "Company", nil]
+    assert_equal header, browse
+    assert_includes header, ["company", "/about/", "Company", nil]
+    search = document.at_css("dialog[data-dialog='search']")
+    assert search.at_css("[data-search-input]")
+    assert_equal "Search this site", search["aria-label"]
+    assert_empty search.css("h2, nav, [data-navigation-id], [data-dialog-close]")
   end
 
   def test_custom_tab_renders_the_same_canonical_member_cards_in_both_themes

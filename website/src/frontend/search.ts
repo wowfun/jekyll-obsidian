@@ -1,48 +1,16 @@
 import { requireSiteUrl } from "./urls";
-import type { SearchWorkerRequest, SearchWorkerResponse, SearchWorkerResult } from "./search-protocol";
+import type { SearchWorkerRequest, SearchWorkerResponse } from "./search-protocol";
+import { enhanceSearchPanel } from "./ui/search-dialog";
 
 interface SearchSession {
   worker: Worker;
   ready: Promise<void>;
-  nextQueryId: number;
   dispose: () => void;
 }
 
 const sessions = new WeakMap<HTMLDialogElement, SearchSession>();
 const initializations = new WeakMap<HTMLDialogElement, Promise<void>>();
 const retryHandlers = new WeakMap<HTMLDialogElement, () => void>();
-
-function formatMessage(template: string, values: Record<string, string | number>): string {
-  return template.replace(/\{([a-z]+)\}/g, (match, key: string) =>
-    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match
-  );
-}
-
-function resultLink(result: SearchWorkerResult): HTMLLIElement {
-  const item = document.createElement("li");
-  item.className = "search-result";
-  const link = document.createElement("a");
-  link.className = "search-result__link";
-  link.href = result.url;
-  const title = document.createElement("strong");
-  title.textContent = result.title;
-  if (result.tags.length > 0) {
-    const meta = document.createElement("span");
-    meta.className = "search-result__meta";
-    meta.textContent = result.tags.slice(0, 3).join(" · ");
-    link.append(title, meta);
-  } else {
-    link.append(title);
-  }
-  if (result.excerpt) {
-    const excerpt = document.createElement('span');
-    excerpt.className = 'search-result__excerpt';
-    excerpt.textContent = result.excerpt;
-    link.append(excerpt);
-  }
-  item.append(link);
-  return item;
-}
 
 function createSession(onFailure: () => void, listeners: AbortController): SearchSession {
   const worker = new Worker(requireSiteUrl("search-worker"), { type: "module" });
@@ -62,7 +30,7 @@ function createSession(onFailure: () => void, listeners: AbortController): Searc
   worker.addEventListener("message", onMessage);
   worker.addEventListener("error", onError);
   worker.addEventListener("messageerror", onError);
-  return { worker, ready, nextQueryId: 0, dispose() {
+  return { worker, ready, dispose() {
     listeners.abort();
     clearTimeout(timer);
     rejectReady?.(new DOMException("Search session disposed", "AbortError"));
@@ -104,10 +72,6 @@ async function initialiseSearch(dialog: HTMLDialogElement): Promise<void> {
   const input = dialog.querySelector<HTMLInputElement>("[data-search-input]");
   const results = dialog.querySelector<HTMLElement>("[data-search-results]");
   const status = dialog.querySelector<HTMLElement>("[data-search-status]");
-  const navigation = dialog.querySelector<HTMLElement>("[data-search-navigation]");
-  const navigationItems = navigation
-    ? [...navigation.querySelectorAll<HTMLElement>("[data-navigation-id]")]
-    : [];
   if (!input || !results || !status) {
     throw new Error("Search dialog is missing its input, results, or status element");
   }
@@ -117,7 +81,6 @@ async function initialiseSearch(dialog: HTMLDialogElement): Promise<void> {
   let session: SearchSession | undefined;
   const fail = () => {
     if (session && sessions.get(dialog) !== session) return;
-    listeners.abort();
     session?.dispose();
     sessions.delete(dialog);
     initializations.delete(dialog);
@@ -144,75 +107,40 @@ async function initialiseSearch(dialog: HTMLDialogElement): Promise<void> {
   const active = session;
   dialog.dataset.searchReady = "true";
 
-  let latestQueryId = 0;
-  let inFlight = false;
-  let pendingQuery: SearchWorkerRequest | undefined;
-  let queryTimer: ReturnType<typeof setTimeout> | undefined;
-  const sendPending = () => {
-    if (inFlight || !pendingQuery) return;
-    inFlight = true;
-    try { active.worker.postMessage(pendingQuery); pendingQuery = undefined; }
-    catch { fail(); }
-  };
-  listeners.signal.addEventListener('abort', () => { clearTimeout(queryTimer); pendingQuery = undefined; }, { once: true });
-  active.worker.addEventListener("message", (event: MessageEvent<SearchWorkerResponse>) => {
-    const message = event.data;
-    if (message.type !== "results") return;
-    inFlight = false;
-    if (!queryTimer) sendPending();
-    if (message.id !== latestQueryId) return;
-    results.replaceChildren(...message.results.map(resultLink));
-    status.textContent = message.results.length === 0
-      ? formatMessage(dialog.dataset.searchNoResults || "No notes found for “{query}”.", { query: input.value.trim() })
-      : formatMessage(
-          message.total > message.results.length
-            ? dialog.dataset.searchTopResults || 'Showing {count} of {total} matches.'
-            : message.results.length === 1
-            ? dialog.dataset.searchResultOne || "{count} note found."
-            : dialog.dataset.searchResultMany || "{count} notes found.",
-          { count: message.results.length, total: message.total }
-        );
-    if (message.limited) status.textContent += ' ' + (dialog.dataset.searchLimited || 'Some notes or text are outside the search index.');
-  }, { signal: listeners.signal });
+  const panel = enhanceSearchPanel({
+    container: dialog,
+    input,
+    results,
+    status,
+    onQuery(queryText, queryId) {
+      try {
+        active.worker.postMessage({
+          type: "query",
+          id: queryId,
+          query: queryText,
+        } satisfies SearchWorkerRequest);
+      } catch {
+        fail();
+      }
+    },
+  });
 
-  const query = (debounce = false) => {
-    clearTimeout(queryTimer);
-    queryTimer = undefined;
-    pendingQuery = undefined;
-    latestQueryId = ++active.nextQueryId;
-    const value = input.value.trim().slice(0, 256);
-    const foldedValue = value.normalize("NFKC").toLocaleLowerCase();
-    let visibleNavigationItems = 0;
-    navigationItems.forEach((item) => {
-      const label = item.textContent?.normalize("NFKC").toLocaleLowerCase() || "";
-      item.hidden = Boolean(foldedValue) && !label.includes(foldedValue);
-      if (!item.hidden) visibleNavigationItems += 1;
-    });
-    if (navigation) navigation.hidden = visibleNavigationItems === 0;
-    results.replaceChildren();
-    if (!value) {
-      status.textContent = dialog.dataset.searchPrompt || "Type a title, tag, or phrase.";
-      return;
-    }
-    pendingQuery = { type: 'query', id: latestQueryId, query: value };
-    if (debounce) queryTimer = setTimeout(() => { queryTimer = undefined; sendPending(); }, 120);
-    else sendPending();
-  };
+  listeners.signal.addEventListener("abort", () => panel.destroy(), { once: true });
 
-  input.addEventListener("input", () => query(true), { signal: listeners.signal });
-  dialog.addEventListener("keydown", (event) => {
-    const links = Array.from(
-      dialog.querySelectorAll<HTMLAnchorElement>("[data-search-navigation] a[href], [data-search-results] a[href]")
-    ).filter((link) => !link.closest<HTMLElement>("[hidden]"));
-    const current = links.indexOf(document.activeElement as HTMLAnchorElement);
-    if (event.key === "ArrowDown" && links.length > 0) {
-      event.preventDefault();
-      (links[current + 1] ?? links[0])?.focus();
-    } else if (event.key === "ArrowUp" && links.length > 0) {
-      event.preventDefault();
-      (links[current - 1] ?? links.at(-1))?.focus();
-    }
-  }, { signal: listeners.signal });
+  active.worker.addEventListener(
+    "message",
+    (event: MessageEvent<SearchWorkerResponse>) => {
+      const message = event.data;
+      if (message.type !== "results") return;
+      panel.applyResults({
+        id: message.id,
+        results: message.results,
+        ...(message.total === undefined ? {} : { total: message.total }),
+        ...(message.limited === undefined ? {} : { limited: message.limited }),
+      });
+    },
+    { signal: listeners.signal },
+  );
 
-  query();
+  panel.triggerQuery(false);
 }

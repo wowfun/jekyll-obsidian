@@ -142,11 +142,16 @@ function vendorClosure(entries) {
   }
   return modules;
 }
-const lazyModules = vendorClosure(["wikilink/graph", "wikilink/preview", "core/focus"]);
+const lazyModules = vendorClosure(["wikilink/graph", "wikilink/preview", "core/focus", "core/search-panel"]);
 for (const shared of vendorClosure(["core/dom", "core/native-dialog", "core/scroll", "wikilink/outline"])) {
   lazyModules.delete(shared);
 }
-for (const source of [...lazySources, ...Object.values(featureSources), "src/frontend/ui/relationship-graph.ts"]) {
+for (const source of [
+  ...lazySources,
+  ...Object.values(featureSources),
+  "src/frontend/ui/relationship-graph.ts",
+  "src/frontend/ui/search-dialog.ts"
+]) {
   lazyModules.add(source);
 }
 

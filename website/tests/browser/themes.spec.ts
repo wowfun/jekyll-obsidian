@@ -1759,45 +1759,29 @@ test("mobile Browse preserves all configured tabs and their active state", async
   await expect(navigation.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
 });
 
-test("search loads on demand and finds CJK content", async ({ page }) => {
-  await page.goto(site("minimal"));
-  await page.keyboard.press("ControlOrMeta+k");
-  const dialog = page.locator('dialog[data-dialog="search"]');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveAttribute("data-search-ready", "true");
-  const headerNavigation = page.locator(".site-header [data-priority-navigation-item]");
-  const searchNavigation = dialog.locator("[data-search-navigation] [data-navigation-id]");
-  await expect(searchNavigation).toHaveCount(await headerNavigation.count());
-  await expect(searchNavigation.locator("a")).toHaveText(await headerNavigation.locator("a").allTextContents());
-  await dialog.locator("input").fill("Docs");
-  expect(await searchNavigation.filter({ hasNotText: "Docs" }).evaluateAll((items) =>
-    items.every((item) => (item as HTMLElement).hidden)
-  )).toBe(true);
-  await expect(searchNavigation.filter({ hasText: "Docs" })).toBeVisible();
-  await dialog.locator("input").fill("CJK");
-  await expect(dialog.locator("[data-search-navigation]")).toBeHidden();
-  await expect(dialog.getByRole("link", { name: "CJK Showcase" })).toBeVisible();
-});
-
-test("search input indicates focus with one border", async ({ page }) => {
-  await page.goto(site("docs"));
-  await page.keyboard.press("ControlOrMeta+k");
-  const box = page.locator(".search-box");
-  const input = box.locator("[data-search-input]");
-  await input.evaluate((element) => element.blur());
-  const quietBorder = await box.evaluate((element) => getComputedStyle(element).borderTopColor);
-  await input.focus();
-  await expect(box).not.toHaveCSS("border-top-color", quietBorder);
-  await expect(box).toHaveCSS("box-shadow", "none");
-  await expect(input).toHaveCSS("outline-style", "none");
-  await expect(input).toHaveCSS("box-shadow", "none");
-  await expect(box).toHaveCSS('outline-style', 'none');
-});
+for (const theme of themes) {
+  test(`${theme} search loads on demand and finds CJK content without repeating navigation`, async ({ page }) => {
+    await page.goto(site(theme));
+    await page.keyboard.press("ControlOrMeta+k");
+    const dialog = page.locator('dialog[data-dialog="search"]');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleName("Search this site");
+    await expect(dialog).toHaveAttribute("data-search-ready", "true");
+    await expect(dialog.locator("h2, nav, [data-navigation-id], [data-search-navigation], [data-dialog-close]")).toHaveCount(0);
+    const input = dialog.locator("[data-search-input]");
+    await expect(input).toBeFocused();
+    await expect(dialog.locator(".search-box__icon")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await input.fill("CJK");
+    await expect(dialog.getByRole("link", { name: "CJK Showcase" })).toBeVisible();
+    await page.keyboard.press("ArrowDown");
+    await expect(dialog.locator("[data-search-results] a").first()).toBeFocused();
+  });
+}
 
 test("Minimal previews use catalog text without injecting active content", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-chromium", "desktop preview assertion");
   await page.goto(site("minimal"));
-  const anchor = page.locator(".website-link[data-note-id='docs/中文示例.md']");
+  const anchor = page.locator(".note-content .website-link[data-note-id='docs/中文示例.md']");
   await anchor.focus();
   const preview = page.locator("[data-note-preview]");
   await expect(preview).toContainText("CJK Showcase");

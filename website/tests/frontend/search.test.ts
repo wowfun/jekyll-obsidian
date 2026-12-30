@@ -34,7 +34,43 @@ describe("website search", () => {
     expect(dialog.querySelector('[data-search-status]')!.textContent).toContain('1 of 30');
     expect(dialog.querySelector('[data-search-status]')!.textContent).toContain('outside the search index');
     expect(dialog.querySelector('script')).toBeNull();
-    expect(dialog.querySelector('.search-result__excerpt')!.textContent).toBe('<script>plain text</script>');
+    expect(dialog.querySelector('.aui-search-dialog__result-excerpt')!.textContent).toBe('<script>plain text</script>');
+    disposeSearch(dialog);
+  });
+
+  it("waits for committed IME text and only makes valid search results navigable", async () => {
+    vi.useFakeTimers();
+    const worker = Object.assign(new EventTarget(), { postMessage: vi.fn(), terminate: vi.fn() });
+    vi.stubGlobal("Worker", class { constructor() { return worker; } });
+    document.body.innerHTML = `<dialog><input data-search-input><p data-search-status></p>
+      <ol data-search-results></ol></dialog>`;
+    const dialog = document.querySelector("dialog")!;
+    const input = dialog.querySelector("input")!;
+    const pending = activateSearch(dialog);
+    worker.dispatchEvent(new MessageEvent("message", { data: { type: "ready" } }));
+    await pending;
+
+    input.dispatchEvent(new Event("compositionstart"));
+    input.value = "hua";
+    input.dispatchEvent(new Event("input"));
+    await vi.advanceTimersByTimeAsync(120);
+    expect(worker.postMessage).toHaveBeenCalledTimes(1);
+    input.value = "花";
+    input.dispatchEvent(new Event("compositionend"));
+    await vi.advanceTimersByTimeAsync(120);
+    expect(worker.postMessage).toHaveBeenCalledTimes(2);
+    const query = worker.postMessage.mock.calls.at(-1)![0];
+    expect(query.query).toBe("花");
+    worker.dispatchEvent(new MessageEvent("message", { data: {
+      type: "results", id: query.id, results: [
+        { title: "Garden", url: "/project/garden/" },
+        { title: "Invalid scheme", url: "javascript:void(0)" },
+        { title: "Invalid origin", url: "//example.org/" },
+      ],
+    } }));
+    const results = dialog.querySelector("ol")!;
+    expect(results.children).toHaveLength(3);
+    expect([...results.querySelectorAll("a")].map(link => link.getAttribute("href"))).toEqual(["/project/garden/"]);
     disposeSearch(dialog);
   });
 
