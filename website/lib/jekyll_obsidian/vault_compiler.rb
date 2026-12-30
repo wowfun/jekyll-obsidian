@@ -2623,6 +2623,16 @@ module JekyllObsidian
       root_candidate = ensure_md(rooted)
       return [root_candidate, false] if @notes.key?(root_candidate)
 
+      source_prefix = @normalized_source_prefix
+      source_prefixed = !source_prefix.empty? && source_prefix != "." && rooted.start_with?("#{source_prefix}/")
+      if source_prefixed
+        stripped = rooted.delete_prefix("#{source_prefix}/")
+        unless stripped.empty?
+          stripped_candidate = ensure_md(stripped)
+          return [stripped_candidate, false] if @notes.key?(stripped_candidate)
+        end
+      end
+
       if decoded.start_with?("./", "../")
         relative = clean_relative(File.dirname(source_id), decoded)
         return [nil, false] unless relative
@@ -2636,6 +2646,9 @@ module JekyllObsidian
         candidate = ensure_md(relative)
         return [candidate, false] if @notes.key?(candidate)
       end
+
+      # An explicit source path must never retarget a private or missing note.
+      return [nil, false] if source_prefixed
 
       basename = File.basename(rooted, NOTE_EXTENSION).unicode_normalize(:nfc).downcase(:fold)
       candidates = @basename_index.fetch(basename, [])

@@ -29,6 +29,17 @@ class RoutingAndIndexesTest < Minitest::Test
     assert_nil JekyllObsidian::UrlBuilder.new(origin: "", baseurl: "/project").absolute_url("/note/")
   end
 
+  def test_moved_wiki_links_and_related_recover_a_unique_public_basename
+    result = compile(
+      note("index.md", "---\npublish: true\nrelated:\n  - \"[[archive/Old Note]]\"\n---\n[[archive/Old Note]]"),
+      note("Old Note.md", "---\npublish: true\n---\n# Moved"),
+      source: "docs"
+    )
+    assert result.success?, result.diagnostics.map(&:message).join("\n")
+    assert_includes page(result, "/").content, 'href="/Old%20Note/"'
+    assert_equal ["Old Note.md"], page(result, "/").data.dig("website", "related_articles").map { |item| item.fetch("id") }
+  end
+
   def test_implicit_source_relative_resolution_precedes_basename_fallback
     result = compile(
       note("index.md", "---\npublish: true\nupdated: 2026-07-30\n---\n# Home"),
