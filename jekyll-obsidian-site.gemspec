@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = JekyllObsidian::VERSION
   spec.authors = ["wowfun"]
   spec.summary = "Publish Markdown and Obsidian folders as Jekyll websites."
-  spec.description = "A Markdown compiler, two site themes, and a CLI with prebuilt frontend assets."
+  spec.description = "A Markdown compiler, three site themes, and a CLI with prebuilt frontend assets."
   spec.homepage = "https://github.com/wowfun/jekyll-obsidian"
   spec.license = "MIT"
   spec.required_ruby_version = "~> 4.0.0"
