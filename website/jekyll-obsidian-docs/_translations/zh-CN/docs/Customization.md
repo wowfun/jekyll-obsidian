@@ -43,9 +43,9 @@ website:
 
 ### 页脚联系方式与站点导航
 
-配置 `website.contacts` 后，Minimal 和 Docs 的所有页面都会在页脚显示联系方式，首页最近文章区不再重复显示。每个条目都需要简短的 `label`，以及采用 `https:`、`mailto:` 或 `tel:` 的 URL。基础配置没有联系方式时，可以省略该项或使用空数组。Email、Phone、GitHub、LinkedIn、X/Twitter、Mastodon、Bluesky、Instagram、YouTube、Telegram、RSS 和 Website 链接会自动获得无障碍图标。其他服务会直接显示文本标签，因此配置保持服务中立，不需要额外的 icon 字段。
+配置 `website.contacts` 后，三个主题的所有页面都会在页脚显示联系方式，首页最近文章区不再重复显示。每个条目都需要简短的 `label`，以及采用 `https:`、`mailto:` 或 `tel:` 的 URL。基础配置没有联系方式时，可以省略该项或使用空数组。Email、Phone、GitHub、LinkedIn、X/Twitter、Mastodon、Bluesky、Instagram、YouTube、Telegram、RSS 和 Website 链接会自动获得无障碍图标。其他服务会直接显示文本标签，因此配置保持服务中立，不需要额外的 icon 字段。
 
-`website.footer.links` 在联系方式旁增加「站点」区块，默认值为 `[]`。空区块不占位。两种主题共用页脚；移动端纵向排列区块，下方保留主题署名、许可证和年份。
+`website.footer.links` 在联系方式旁增加「站点」区块，默认值为 `[]`。空区块不占位。三个主题共用页脚；移动端纵向排列区块，下方保留主题署名、许可证和年份。
 
 ```yaml
 website:
@@ -72,28 +72,32 @@ website:
 
 ## 站点主题
 
-`website.theme` 选择完整的展示方案。`minimal` 在通用站点外壳中提供 Home、Blog、Docs 和自定义栏目，`docs` 则提供专注的分层手册。两个主题共享 Search、Wiki 链接预览、页面大纲、笔记关系和交互式图谱。可以用命令行覆盖配置，在不修改文件的情况下比较同一份内容：
+`website.theme` 选择完整的展示方案。`minimal` 在通用站点外壳中提供 Home、Blog、Docs 和自定义栏目，`docs` 提供专注的分层手册，`kb` 则提供面向概念与术语的知识库图集（支持 `categories` Wiki 链接分类体系、`description` 权威定义、虚拟自动补链与首页独立全局图谱）。三个主题共享 Search、Wiki 链接预览、页面大纲、笔记关系和交互式图谱。可以用命令行覆盖配置，在不修改文件的情况下比较同一份内容：
 
 ```sh
+jekyll-obsidian dev --theme kb
 jekyll-obsidian dev --theme docs
 jekyll-obsidian build --theme minimal --url https://example.test --baseurl ""
 ```
 
-生成站点位于 `.jekyll-obsidian-cache/site/`。主题标识只支持 `minimal` 和 `docs`。切换主题后，仍然发布的笔记会保留原 URL；请显式设置 `website.i18n.enabled: true`，以继续发布译文。
+生成站点位于 `.jekyll-obsidian-cache/site/`。主题标识支持 `minimal`、`docs` 和 `kb`。切换主题后，仍然发布的笔记会保留原 URL；请显式设置 `website.i18n.enabled: true`，以继续发布译文。
 
 `website.features` 中省略的功能会继承主题默认值。可以用显式 YAML 布尔值覆盖 `search`、`tags`、`feed`、`graph`、`relations`、`previews`、`outline` 和 `reading_time`。
 
-| 功能 | Minimal | Docs |
-| --- | --- | --- |
-| `search`、`previews`、`outline`、`relations`、`graph`、`reading_time` | 开启 | 开启 |
-| `tags`、`feed` | 开启 | 关闭 |
+仅 `kb` 主题使用 `website.home.graph`、`website.content.corpus_only_globs` 和笔记属性 `corpus_only`。语料笔记可以提及其他概念，自身不会成为自动补链目标。将 `website.home.graph` 设为 `false` 可单独关闭首页图谱，保留笔记页图谱。启用 `website.features.graph` 时，首页图谱默认开启。
+
+| 功能 | Minimal | Docs | KB |
+| --- | --- | --- | --- |
+| `search`、`previews`、`outline`、`relations`、`graph`、`reading_time` | 开启 | 开启 | 开启 |
+| `tags` | 开启 | 关闭 | 关闭 |
+| `feed` | 开启 | 关闭 | 关闭 |
 
 独立的 `i18n` 和 `comments` 配置在已提供但省略 `enabled` 时，使用以下默认值：
 
-| 设置 | Minimal | Docs |
-| --- | --- | --- |
-| `website.i18n` | 关闭 | 开启 |
-| `website.comments` | 开启 | 关闭 |
+| 设置 | Minimal | Docs | KB |
+| --- | --- | --- | --- |
+| `website.i18n` | 关闭 | 开启 | 关闭 |
+| `website.comments` | 开启 | 关闭 | 关闭 |
 
 未提供相应配置时，该功能关闭。显式设置 `enabled: true` 或 `enabled: false` 可覆盖主题默认值。
 
@@ -191,6 +195,8 @@ Minimal 的 `tab.layout: archive` 可将标签页改为分页归档；默认值�
 通过 `website.properties.hidden` 可以从显示投影中隐藏指定的自定义字段。默认值为空列表，不影响笔记关系的发现。上述保留字段已有独立渲染或发布逻辑，不进入属性区；`alias`、`layout` 和 `render_with_liquid` 也会被排除。自定义字段默认公开；编译器提供独立的类型化显示数据，不把原始属性混入 Jekyll 页面控制字段。
 
 主题通过 `page.website.display_properties` 读取类型化字段数组。独立的 `site.website.properties` 映射保存站点级显示配置，包括 `hidden`。
+
+`kb` 主题会在笔记标题下逐行显示只读的别名、描述、分类和可见的自定义属性。点击分类链接可以打开对应笔记。
 
 ```yaml
 website:

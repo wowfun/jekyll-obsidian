@@ -13,7 +13,7 @@ updated: 2026-08-06
 
 # Architecture
 
-The project keeps one public compiler interface, `VaultCompiler.compile(BuildRequest)`. Behind it, the pure vault compiler delegates raw HTML authorization and projection to the internal `HtmlPublication` deep module, delegates presentation to the internal theme seam, and hands immutable output to the Jekyll adapter. That shape keeps publication rules testable without a live site, gives two theme adapters one immutable content model, and keeps Jekyll lifecycle details out of note parsing.
+The project keeps one public compiler interface, `VaultCompiler.compile(BuildRequest)`. Behind it, the pure vault compiler delegates raw HTML authorization and projection to the internal `HtmlPublication` deep module, delegates presentation to the internal theme seam, and hands immutable output to the Jekyll adapter. That shape keeps publication rules testable without a live site, gives all themes one immutable content model, and keeps Jekyll lifecycle details out of note parsing.
 
 ## Reader isolation
 
@@ -53,7 +53,7 @@ A note ID is its NFC-normalized vault-relative path, including `.md`. Relations 
 
 Embedded links remain relationships of their authored source note. They do not become new relationships of every host that transcludes them.
 
-Custom frontmatter retains native scalar types through locale overlays. The compiler derives a separate typed property display projection, filtering reserved and configured hidden names before it reaches page data. Resolved Wiki values reuse public link occurrences and locale routes; ordinary HTTP(S) values stay external URLs. Both themes consume this projection without merging raw custom fields into Jekyll controls. Display hiding does not change relation discovery.
+Custom frontmatter retains native scalar types through locale overlays. The compiler derives a separate typed property display projection, filtering reserved and configured hidden names before it reaches page data. Resolved Wiki values reuse public link occurrences and locale routes; ordinary HTTP(S) values stay external URLs. All themes consume this projection without merging raw custom fields into Jekyll controls. Display hiding does not change relation discovery.
 
 ## Adapter boundary
 
@@ -65,7 +65,7 @@ The adapter also loads only the selected theme and feature closure from the hash
 
 `minimal` and `docs` consume the same published model. They select layouts, navigation, and homepage additions; they never parse Markdown, discover attachments, or recalculate relations. Shared note features keep one Liquid and frontend implementation across the themes while inheriting each theme's visual tokens. Theme IDs are closed in v1 rather than exposed through a speculative third-party registry. The compiler-owned `SiteNavigation` module discovers built-ins and authored custom roots, resolves folder, explicit-page, and topic membership, assigns active ownership, and emits one ordered interface to both themes. Liquid only renders that projection and never rediscovers tab rules.
 
-`graph.v1.json` contains the schema-v1 public graph when it fits within 250 nodes, 1,000 edges, and 512 KiB. Larger graphs publish empty node and edge arrays with `truncated: true`, `total_nodes`, and `total_edges`; the browser downloads only this summary before offering local graphs or search. Isolated and self-link-only notes remain in graphs that fit. Embedded `LocalGraphPayload` data is limited to 32 nodes, 64 edges, and 64 KiB, with deterministic selection by degree and note ID. The browser checks these limits before creating a canvas or simulations. `/graph/` is deliberately not reserved or generated.
+`graph.v1.json` contains up to 250 nodes and 1,000 edges. Its 512 KiB response budget includes localized URLs, the schema version and the trailing newline. The compiler selects a connected subset where possible and reports `status: "partial"` with `total_nodes` and `total_edges` when it trims the graph. An empty graph or one that cannot fit any nodes uses `stats_only`. Embedded `LocalGraphPayload` data is limited to 32 nodes, 64 edges, and 64 KiB, with deterministic selection by degree and note ID. The browser checks the global response size and validates node and edge counts before rendering. Localized URL lengths can change which nodes fit. The KB atlas moves its live graph into the full-screen dialog, preserving the filter and running a single simulation.
 
 Structured comment settings are validated once into an immutable `CommentsConfig`. The shared presenter projects only the small `page.website.comments` interface needed by eligible post pages; Liquid never interprets raw configuration. Giscus is one external implementation owned by the shared frontend, so the project does not expose a hypothetical multi-provider adapter seam. Development output keeps a server-rendered Discussions link without loading the external client, while production pages receive a narrowly scoped CSP profile. Theme defaults are resolved at this boundary: a present i18n mapping defaults on for Docs, and a present comments mapping defaults on for Minimal; explicit YAML booleans override either default for every built-in theme.
 

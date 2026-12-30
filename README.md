@@ -10,8 +10,9 @@ Choose a built-in theme:
 
 - `minimal` (default): an authored home page, recent posts, a blog, documentation, and project portfolios or custom sections.
 - `docs`: a document tree with previous and next links.
+- `kb`: a concept-oriented knowledge atlas with category taxonomies, canonical definitions, virtual concept auto-linking, and a searchable global graph.
 
-Both themes include search, wiki-link previews, page outlines, note relations, and interactive graphs. They support media embeds, translations, and GitHub Discussions comments, with canonical metadata, a sitemap, and Markdown downloads.
+All three themes include search, wiki-link previews, page outlines, note relations, and interactive graphs. They support media embeds, translations, and GitHub Discussions comments, with canonical metadata, a sitemap, and Markdown downloads.
 
 ## Publish with GitHub Pages
 
@@ -52,9 +53,11 @@ After **Build and deploy Pages** succeeds, find the URL in the `deploy` job or *
 
 ## Configure and update
 
-Edit `.github/jekyll-obsidian.yml`. Site identity fields (`title`, `description`, `lang`, `url`, `baseurl`) belong at the YAML root; content, theme, and feature settings belong under `website`. Set `website.source` to a repository-relative content directory and `website.theme` to `minimal` or `docs`. Changes take effect on the next build.
+Edit `.github/jekyll-obsidian.yml`. Site identity fields (`title`, `description`, `lang`, `url`, `baseurl`) belong at the YAML root; content, theme, and feature settings belong under `website`. Set `website.source` to a repository-relative content directory and `website.theme` to `minimal`, `docs`, or `kb`. Changes take effect on the next build.
 
 By default, only notes whose frontmatter has the YAML boolean `publish: true` enter the site. To publish folders recursively, list content-relative paths under `website.content.publish_by_default`; `.` selects the whole content tree. Use `publish: false` to exclude a note. Quoted strings such as `"true"` are not booleans. Obsidian's `.obsidian/` and `.trash/` directories are excluded.
+
+If a CogNexus manifest is present, production builds require public visibility and an index scope covering the content directory. For an independently curated site, review the [publishing rules](website/jekyll-obsidian-docs/docs/Publishing.md) before setting `website.cognexus: false`.
 
 A home page is optional: without one, the site can open a section or another public note. At least one public note is required. See [Publishing content](website/jekyll-obsidian-docs/docs/Publishing.md#content-and-navigation) for index selection and navigation.
 

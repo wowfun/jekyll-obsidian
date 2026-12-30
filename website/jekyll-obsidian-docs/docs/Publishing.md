@@ -28,6 +28,14 @@ website:
 
 An explicit YAML boolean always wins. `publish: false` excludes one note from a selected directory, while `publish: true` includes one note outside those directories. Publication directories do not classify content; `default_type`, `directories.post`, `directories.doc`, and a note's `content_type` still decide whether a published note is a page, post, or document. Attachments remain private unless a published note, its `image` property, or its transclusion closure references them.
 
+### Repositories with CogNexus
+
+The builder checks for `.agents/config/cognexus/config.toml` and then `.cnx.toml` at the repository root. With a manifest present, production builds of every theme require top-level `visibility = "public"`. If `index_roots` lists directories, one must contain or equal `website.source`. An absent or empty list covers the repository. Production rejects an unreadable, malformed or symlinked manifest. Only `kb` imports and validates the manifest’s `corpus_only_globs`. Invalid patterns stop a production KB build and produce a warning in preview. Local preview skips the publication check and can run without a usable manifest.
+
+Local preview rebuilds when the active manifest changes or is removed, or when a higher-priority manifest appears. If you filter the paths that trigger your Pages workflow, include both manifest paths.
+
+If the site is curated independently of the vault, set `website.cognexus: false` in `.github/jekyll-obsidian.yml` to skip both the check and the import of corpus patterns. Review the publication defaults above before doing so. Those defaults and each note’s `publish` flag still determine which notes are public.
+
 ## Content and navigation
 
 An explicit `content_type: post | doc | page` wins over directory defaults. Post publication dates use `date`, then `published`, then `created`, then the first Git commit. A production build rejects a post with no deterministic date. On Minimal Home and Blog, posts with `pinned: true` appear before unpinned posts; both groups retain reverse-chronological order. Pinning affects card presentation only, not Atom feed chronology or the previous and next post sequence.
@@ -39,6 +47,16 @@ Minimal Home can render without a root index when posts exist; if neither exists
 On indexless Minimal sites, Favorites never becomes the root redirect target. Its home link and canonical URL follow the selected content landing page, whether Favorites is visible in navigation or hidden. When that page is an untranslated fallback, the canonical URL points to the indexable default-language page.
 
 Docs redirects an indexless root to its first navigation item.
+
+## Knowledge atlas
+
+With `website.theme: kb`, a leading H1 moves into the note header with its anchor intact. Headings with links or media that need URL rewriting stay in the body. The atlas groups visible notes by `categories`. A plain category links to a unique public note with that title or filename stem, ignoring case. Ambiguous names stay plain. Use a quoted wiki link such as `"[[topics/Core]]"` to select a specific note. `nav_exclude: true` hides a note from the atlas lists and sidebar.
+
+The first prose mention of each concept gets a dashed link. Matching uses published filename stems and aliases, favors the longest match, and skips ambiguous terms, single characters, numbers and common short English words such as `in` and `the`. Word boundaries protect terms inside longer words in scripts such as Greek, Cyrillic and Arabic. Chinese and Japanese terms can match within continuous text. Headings, links, code, math, diagrams and transclusions are skipped. An authored body link or embed suppresses automatic linking to the same note. Automatic links leave the source Markdown and graph unchanged.
+
+With relations enabled, **Unlinked mentions** lists up to 30 source notes per concept. These notes mention the concept without an authored link or embed, even when the rendered page adds a dashed link. Repeated mentions count toward the ranking. The most frequent sources come first, with ties sorted by note path.
+
+Set `corpus_only: true` on a note or use source-relative patterns such as `website.content.corpus_only_globs: ["clippings/**"]`. CogNexus patterns are relative to the repository root, so use `docs/clippings/**` there if the source is `docs`. Either match marks a published note as corpus material. It remains searchable and contributes mentions, but its filename and aliases are excluded from automatic link targets.
 
 ## Home and post summaries
 
@@ -52,15 +70,15 @@ The compiler reserves these note properties for publication behavior and validat
 - `permalink`, `image`, and `cssclasses`
 - `created` and `updated`
 - `content_type`, `date`, `date_basis`, `pinned`, `nav_order`, `nav_exclude`, `tab`, and `tabs`
-- `comments`, `github_markdown`, `related`, `source_url`, `source`, `source_title`, `published`, and `lang`
+- `comments`, `github_markdown`, `related`, `source_url`, `source`, `source_title`, `published`, `lang`, and `corpus_only`
 
-`aliases`, `tags`, `author`, `categories`, `cssclasses`, and `tabs` are string arrays; `subtitle` is a string. `publish`, `pinned`, `nav_exclude`, and `comments` use YAML booleans. `tab` is the closed mapping documented in [[Customization#Custom tabs|Custom tabs]]. `github_markdown` accepts only the URL or mapping documented in [[Portfolio|Portfolio]], and only on a Portfolio project wrapper. Dates use ISO 8601. A note title comes from `title`, its first level-one heading, or its filename, in that order.
+`aliases`, `tags`, `author`, `categories`, `cssclasses`, and `tabs` are string arrays; `subtitle` is a string. `publish`, `pinned`, `nav_exclude`, `comments`, and `corpus_only` use YAML booleans. `tab` is the closed mapping documented in [[Customization#Custom tabs|Custom tabs]]. `github_markdown` accepts only the URL or mapping documented in [[Portfolio|Portfolio]], and only on a Portfolio project wrapper. Dates use ISO 8601. A note title comes from `title`, its first level-one heading, or its filename, in that order.
 
 `lang` declares the authored body language of notes in `website.i18n.shared_directories`; see [[Localization#Share one body across languages|shared content]]. It does not select the interface language.
 
 ### Custom properties
 
-Other top-level properties may contain scalar values or flat scalar lists. Custom property names must be normalized, single-line text without leading or trailing whitespace. Both themes display these fields by default in an expanded property block below tags and the original source link, above the body. Labels use the original field names and fields retain their authored order. Nested lists and mappings are not supported.
+Other top-level properties may contain scalar values or flat scalar lists. Custom property names must be normalized, single-line text without leading or trailing whitespace. Minimal and Docs show these fields below tags and the original source link. KB shows them alongside the other properties in the note header. Labels use the original field names and fields retain their authored order. Nested lists and mappings are not supported.
 
 Plain strings are escaped text with their line breaks preserved; Markdown, HTML, and Liquid inside them are not evaluated. A complete HTTP(S) URL without credentials becomes a clickable link. Numbers and booleans retain their values, including `0` and `false`. Native YAML dates and timestamps use ISO 8601 `<time>` values; a quoted date remains a string. Null, empty strings, and empty lists display as `null`, `""`, and `[]`. Flat lists retain order and duplicates, with each value rendered by its type.
 
@@ -69,6 +87,8 @@ Authored property values display in full, like the note body. The search and fee
 Reserved fields above have separate rendering or publication behavior and are excluded from the property block, as are `alias`, `layout`, and `render_with_liquid`. Custom fields are public by default. See [[Customization#Page properties|Customization]] to hide fields; hiding their display does not remove note relations.
 
 ### Links and related notes
+
+Wiki targets, including `related`, are checked from the content root, then with a leading `website.source` removed, then relative to the linking note. A stale path such as `[[archive/Old Note]]` can still resolve if exactly one published note has that filename. Explicit source-prefixed paths and paths starting with `./` or `../` skip this filename fallback.
 
 A complete wiki link becomes an ordinary note relation when it is a YAML double-quoted string. In the property block it also links to the public target, using the authored alias or the target title. Unresolved links retain their authored alias or target as text, with the existing compiler diagnostics. Wiki targets follow the page locale; ordinary external URLs remain unchanged.
 

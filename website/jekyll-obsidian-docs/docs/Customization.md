@@ -50,9 +50,9 @@ Keep `title`, `description`, `lang`, `url`, and `baseurl` at the YAML root. Put 
 
 ### Footer contacts and site navigation
 
-Add `website.contacts` to place contact links in the footer on every page, in both Minimal and Docs. Each entry requires a short `label` and an `https:`, `mailto:`, or `tel:` URL; use an empty list or omit it when the base configuration does not define contacts. Email, phone, GitHub, LinkedIn, X/Twitter, Mastodon, Bluesky, Instagram, YouTube, Telegram, RSS, and Website links receive an accessible icon automatically. Other providers keep their label as text, so the configuration stays provider-neutral and needs no icon field. Home does not repeat these links below recent posts.
+Add `website.contacts` to place contact links in the footer on every page across all three themes. Each entry requires a short `label` and an `https:`, `mailto:`, or `tel:` URL; use an empty list or omit it when the base configuration does not define contacts. Email, phone, GitHub, LinkedIn, X/Twitter, Mastodon, Bluesky, Instagram, YouTube, Telegram, RSS, and Website links receive an accessible icon automatically. Other providers keep their label as text, so the configuration stays provider-neutral and needs no icon field. Home does not repeat these links below recent posts.
 
-`website.footer.links` adds a Sites section alongside contacts. It defaults to `[]`; empty sections take no space. Both themes share the footer, with stacked sections on mobile and the project credit, license, and year below.
+`website.footer.links` adds a Sites section alongside contacts. It defaults to `[]`; empty sections take no space. All three themes share the footer, with stacked sections on mobile and the project credit, license, and year below.
 
 ```yaml
 website:
@@ -79,28 +79,32 @@ Custom contact CSS must also move from `.minimal-contact` and `.minimal-contact_
 
 ## Site themes
 
-`website.theme` selects one complete presentation preset. `minimal` supports a Home page, Blog, Docs, and custom sections in one general-purpose shell. `docs` provides a focused hierarchical handbook. Search, wiki-link previews, page outlines, note relations, and the interactive graph are shared capabilities in both themes. A command-line override is useful for comparing the same content without editing configuration:
+`website.theme` selects one complete presentation preset. `minimal` supports a Home page, Blog, Docs, and custom sections in one general-purpose shell. `docs` provides a focused hierarchical handbook. `kb` provides a concept-oriented knowledge base and lexicon atlas with category taxonomies (`categories` wiki links), canonical `description` definitions, virtual concept auto-linking, and a standalone global graph explorer on the home page. Search, wiki-link previews, page outlines, note relations, and the interactive graph are shared capabilities across all three themes. A command-line override is useful for comparing the same content without editing configuration:
 
 ```sh
+jekyll-obsidian dev --theme kb
 jekyll-obsidian dev --theme docs
 jekyll-obsidian build --theme minimal --url https://example.test --baseurl ""
 ```
 
-The built site is written to `.jekyll-obsidian-cache/site/`. Supported theme identifiers are `minimal` and `docs`. Notes that remain published keep their URLs when switching themes; set `website.i18n.enabled: true` explicitly to retain translations.
+The built site is written to `.jekyll-obsidian-cache/site/`. Supported theme identifiers are `minimal`, `docs`, and `kb`. Notes that remain published keep their URLs when switching themes; set `website.i18n.enabled: true` explicitly to retain translations.
 
 Feature keys omitted from `website.features` inherit the theme defaults. Explicit YAML booleans can override `search`, `tags`, `feed`, `graph`, `relations`, `previews`, `outline`, and `reading_time`.
 
-| Feature | Minimal | Docs |
-| --- | --- | --- |
-| `search`, `previews`, `outline`, `relations`, `graph`, `reading_time` | on | on |
-| `tags`, `feed` | on | off |
+Only `kb` uses `website.home.graph`, `website.content.corpus_only_globs` and the `corpus_only` frontmatter flag. The corpus options select notes that can mention concepts without becoming link targets themselves. Set `website.home.graph` to `false` to hide the graph on the home page while keeping graphs on note pages. The home graph is on by default when `website.features.graph` is enabled.
+
+| Feature | Minimal | Docs | KB |
+| --- | --- | --- | --- |
+| `search`, `previews`, `outline`, `relations`, `graph`, `reading_time` | on | on | on |
+| `tags` | on | off | off |
+| `feed` | on | off | off |
 
 The separate `i18n` and `comments` mappings have their own defaults when present without `enabled`:
 
-| Setting | Minimal | Docs |
-| --- | --- | --- |
-| `website.i18n` | off | on |
-| `website.comments` | on | off |
+| Setting | Minimal | Docs | KB |
+| --- | --- | --- | --- |
+| `website.i18n` | off | on | off |
+| `website.comments` | on | off | off |
 
 Omitting either mapping disables it. An explicit `enabled: true` or `enabled: false` overrides its theme default.
 
@@ -131,7 +135,7 @@ Locale messages are loaded only when `website.i18n.enabled` is true. A single-la
 
 ## Navigation layout
 
-Both Minimal and Docs accept `website.navigation.layout: top | sidebar`. The default is `top`; other values fail configuration validation. This setting changes presentation without changing navigation labels, order, visibility, or destinations.
+All three themes (Minimal, Docs, and KB) accept `website.navigation.layout: top | sidebar`. The default is `top`; other values fail configuration validation. This setting changes presentation without changing navigation labels, order, visibility, or destinations.
 
 ```yaml
 website:
@@ -217,6 +221,8 @@ Articles and controls use the platform sans-serif stack, with installed Noto San
 Override tokens in your own stylesheet rather than editing hashed build output. Keep text and focus contrast above WCAG AA in both color schemes.
 
 ## Page properties
+
+The `kb` theme shows aliases, description and categories in read-only rows under the note title, followed by visible custom properties. Linked categories open their corresponding notes.
 
 Use `website.properties.hidden` to hide named custom fields from the display projection. It defaults to an empty list and does not change relation discovery. Reserved fields above already have separate rendering or publication behavior and are excluded from this block, as are `alias`, `layout`, and `render_with_liquid`. Custom fields are public by default; the compiler supplies typed display data rather than merging raw properties into Jekyll page controls.
 

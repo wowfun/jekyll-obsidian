@@ -10,8 +10,9 @@
 
 - `minimal`（默认）：自定义首页、近期文章、博客、文档，以及项目集或自定义栏目。
 - `docs`：文档目录树，以及上一篇和下一篇链接。
+- `kb`：面向概念与术语的知识图集，提供 `categories` 分类体系、权威定义、虚拟自动补链与可搜索全局关系图。
 
-两个主题都提供搜索、Wiki 链接预览、页面大纲、笔记关系和交互式图谱，支持媒体嵌入、多语言翻译和 GitHub Discussions 评论，并生成规范链接元数据、站点地图和可下载的 Markdown。
+三个主题都提供搜索、Wiki 链接预览、页面大纲、笔记关系和交互式图谱，支持媒体嵌入、多语言翻译和 GitHub Discussions 评论，并生成规范链接元数据、站点地图和可下载的 Markdown。
 
 ## 发布到 GitHub Pages
 
@@ -52,9 +53,11 @@ My first public note.
 
 ## 配置与更新
 
-编辑 `.github/jekyll-obsidian.yml`。站点基本信息（`title`、`description`、`lang`、`url`、`baseurl`）放在 YAML 根层级；内容、主题和功能设置放在 `website` 下。将 `website.source` 设置为相对于仓库根目录的内容路径，将 `website.theme` 设置为 `minimal` 或 `docs`。修改会在下次构建时生效。
+编辑 `.github/jekyll-obsidian.yml`。站点基本信息（`title`、`description`、`lang`、`url`、`baseurl`）放在 YAML 根层级；内容、主题和功能设置放在 `website` 下。将 `website.source` 设置为相对于仓库根目录的内容路径，将 `website.theme` 设置为 `minimal`、`docs` 或 `kb`。修改会在下次构建时生效。
 
 默认只发布 frontmatter 中包含 YAML 布尔值 `publish: true` 的笔记。若要递归发布文件夹，可在 `website.content.publish_by_default` 中列出相对于内容目录的路径；`.` 表示整个内容目录树。使用 `publish: false` 排除某篇笔记。`"true"` 等带引号的字符串不是布尔值。Obsidian 的 `.obsidian/` 和 `.trash/` 目录不会被发布。
+
+仓库中存在 CogNexus 配置文件时，生产构建要求知识库公开，且索引范围覆盖内容目录。如果站点单独管理，请先核对[发布规则](website/jekyll-obsidian-docs/_translations/zh-CN/docs/Publishing.md)，再设置 `website.cognexus: false`。
 
 首页不是必需的：未提供首页时，站点可以打开某个栏目或另一篇公开笔记。站点至少需要一篇公开笔记。索引页选择与导航规则见[内容发布](website/jekyll-obsidian-docs/_translations/zh-CN/docs/Publishing.md#内容与导航)。
 

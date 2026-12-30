@@ -23,6 +23,14 @@ website:
 
 显式 YAML 布尔值始终优先。`publish: false` 会从已选择目录中排除一篇笔记，`publish: true` 则可以加入目录范围外的一篇笔记。发布目录不会决定内容分类；已发布笔记是页面、文章还是文档，仍由 `default_type`、`directories.post`、`directories.doc` 和笔记的 `content_type` 决定。附件只有在已发布笔记、其 `image` 属性或嵌入闭包引用时才会公开。
 
+### 使用 CogNexus 的仓库
+
+构建器依次查找仓库根目录下的 `.agents/config/cognexus/config.toml` 和 `.cnx.toml`。找到配置文件时，所有主题的生产构建都要求顶层声明 `visibility = "public"`。如果 `index_roots` 列出了目录，至少有一个目录必须等于或包含 `website.source`。省略此项或使用空数组表示覆盖整个仓库。生产构建会拒绝不可读、格式错误或经过符号链接的配置文件。仅 `kb` 主题会导入并校验该文件中的 `corpus_only_globs`。无效规则会使知识库生产构建失败，本地预览会给出警告。本地预览跳过发布检查，配置文件不可用时仍可运行。
+
+当前配置文件被修改或删除，或出现优先级更高的配置文件时，本地预览会自动重建。如果 Pages 工作流按路径筛选触发条件，请同时包含这两个配置文件的路径。
+
+如果站点与知识库分开管理，可在 `.github/jekyll-obsidian.yml` 中设置 `website.cognexus: false`，同时跳过发布检查和语料规则导入。请先核对上面的发布默认值。哪些笔记可以公开仍由这些默认值和每篇笔记的 `publish` 属性决定。
+
 ## 内容与导航
 
 显式的 `content_type: post | doc | page` 优先于目录默认值。文章发布时间依次使用 `date`、`published`、`created` 和第一次 Git 提交时间。生产构建会拒绝没有确定日期的文章。在 Minimal Home 和 Blog 中，设置了 `pinned: true` 的文章排在普通文章之前，两组内部都保持时间倒序。置顶只影响卡片展示，不改变 Atom Feed 的时间顺序以及上一篇、下一篇文章序列。
@@ -34,6 +42,16 @@ Docs 导航沿用内容目录结构。`nav_order` 对同级文档排序，`nav_e
 无根索引的 Minimal 站点不会把收藏页选为根路径的跳转目标。无论导航中是否显示收藏，它的首页链接和 canonical URL 都指向已选定的内容首页。如果该页缺少译文，canonical URL 会指向可索引的默认语言页面。
 
 Docs 没有根索引时会重定向到第一项导航。
+
+## 知识图谱
+
+使用 `website.theme: kb` 时，正文开头的一级标题会移到笔记页头，保留原有锚点。如果标题中的链接或媒体需要重写网址，标题会留在正文中。首页按 `categories` 对可见笔记分组。普通分类名会匹配公开笔记的标题或不含扩展名的文件名，忽略大小写。只有唯一匹配时才会生成链接。有重名时可用带引号的 Wiki 链接（如 `"[[topics/Core]]"`）指定笔记。`nav_exclude: true` 会从首页列表和侧栏隐藏该笔记。
+
+正文中每个概念首次出现时会添加带虚线下划线的链接。匹配范围包括已发布笔记的文件名（不含扩展名）和别名，优先选择最长匹配，跳过指向多篇笔记的词、单个字符、纯数字及 `in`、`the` 等常见英文短词。希腊文、西里尔文、阿拉伯文等按单词边界匹配，中文和日文可在连续文本中匹配。标题、链接、代码、公式、图表及嵌入的笔记内容不参与匹配。正文中已手动链接或嵌入的笔记不会重复补链。自动补链不会修改 Markdown 源文件或图谱中的关系。
+
+启用关系功能后，每个概念最多列出 30 篇提及它且未手动链接或嵌入它的来源笔记。页面上的自动补链不影响该列表。按提及次数从多到少排列，次数相同时按笔记路径排序。
+
+可以在笔记中设置 `corpus_only: true`，也可以设置相对于内容目录的 `website.content.corpus_only_globs: ["clippings/**"]`。CogNexus 的规则相对于仓库根目录，内容目录为 `docs` 时应写作 `docs/clippings/**`。满足任一条件的已发布笔记都会归入语料，仍可搜索，也能为其他概念贡献提及记录，但其文件名和别名不会成为自动补链的目标。
 
 ## 首页与文章摘要
 
@@ -47,15 +65,15 @@ Minimal Home 会先显示公开的根目录索引，再用编辑式列表显示�
 - `permalink`、`image` 和 `cssclasses`
 - `created` 和 `updated`
 - `content_type`、`date`、`date_basis`、`pinned`、`nav_order`、`nav_exclude`、`tab` 和 `tabs`
-- `comments`、`github_markdown`、`related`、`source_url`、`source`、`source_title`、`published` 和 `lang`
+- `comments`、`github_markdown`、`related`、`source_url`、`source`、`source_title`、`published`、`lang` 和 `corpus_only`
 
-`aliases`、`tags`、`author`、`categories`、`cssclasses` 和 `tabs` 是字符串数组，`subtitle` 是字符串。`publish`、`pinned`、`nav_exclude` 和 `comments` 使用 YAML 布尔值。`tab` 的封闭映射见 [[Customization#自定义标签页|自定义标签页]]。`github_markdown` 只接受 [[Portfolio|作品集]]中说明的 URL 或映射形式，并且只能用于作品集项目页。日期使用 ISO 8601。笔记标题依次取自 `title`、第一个一级标题和文件名。
+`aliases`、`tags`、`author`、`categories`、`cssclasses` 和 `tabs` 是字符串数组，`subtitle` 是字符串。`publish`、`pinned`、`nav_exclude`、`comments` 和 `corpus_only` 使用 YAML 布尔值。`tab` 的封闭映射见 [[Customization#自定义标签页|自定义标签页]]。`github_markdown` 只接受 [[Portfolio|作品集]]中说明的 URL 或映射形式，并且只能用于作品集项目页。日期使用 ISO 8601。笔记标题依次取自 `title`、第一个一级标题和文件名。
 
 `lang` 用于声明 `website.i18n.shared_directories` 中笔记的正文语言，不改变界面语言，详见 [[Localization#在不同语言界面中共用正文|共享正文]]。
 
 ### 自定义属性
 
-其他顶层属性可以使用标量或一层标量列表。自定义属性名必须是经过规范化的单行文本，且不能带首尾空白。两个主题默认在标签和原文链接下方、正文上方显示展开的属性区。标签使用原始字段名，字段保留书写顺序。不支持嵌套列表或映射。
+其他顶层属性可以使用标量或一层标量列表。自定义属性名必须是经过规范化的单行文本，且不能带首尾空白。Minimal 和 Docs 在标签和原文链接下方显示这些字段。KB 将它们与其他属性一起显示在笔记页头。标签使用原始字段名，字段保留书写顺序。不支持嵌套列表或映射。
 
 普通字符串按纯文本转义，保留换行，不执行其中的 Markdown、HTML 或 Liquid。完整且不含凭据的 HTTP(S) URL 显示为可点击链接。数字和布尔值保留其值，包括 `0` 和 `false`。原生 YAML 日期和时间戳用 ISO 8601 `<time>` 显示；加引号的日期仍是字符串。空值、空字符串和空列表分别显示为 `null`、`""` 和 `[]`。一层列表保留顺序和重复项，每项按自身类型渲染。
 
@@ -64,6 +82,8 @@ Minimal Home 会先显示公开的根目录索引，再用编辑式列表显示�
 上述保留字段已有独立渲染或发布逻辑，不进入属性区；`alias`、`layout` 和 `render_with_liquid` 也会被排除。自定义字段默认公开。隐藏字段的站点配置见 [[Customization#页面属性|自定义]]；隐藏显示不会移除笔记关系。
 
 ### 链接与关联笔记
+
+Wiki 链接（包括 `related`）先按内容根目录查找，再尝试去掉开头的 `website.source`，然后相对于当前笔记查找。对于 `[[archive/Old Note]]` 这样的旧路径，如果只有一篇已发布笔记的文件名匹配，链接仍可解析。显式带有内容目录前缀或以 `./`、`../` 开头的路径不按文件名回退。
 
 完整 Wiki 链接只有写成 YAML 双引号字符串时，才会成为普通笔记关系。它也会在属性区链接到公开目标，文本使用作者提供的别名或目标标题。无法解析的链接按作者提供的别名或目标显示为纯文本，并保留现有编译诊断。Wiki 目标跟随页面语言，普通外部 URL 保持不变。
 
