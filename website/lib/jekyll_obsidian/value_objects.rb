@@ -37,7 +37,8 @@ module JekyllObsidian
             raise ArgumentError, "unknown keywords: #{unknown.join(', ')}" unless unknown.empty?
 
             attributes = members.to_h { |member| [member, values.fetch(member, nil)] }
-            attributes.each_value { |value| JekyllObsidian::DeepFreeze.call(value) }
+            seen = {}
+            attributes.each_value { |value| JekyllObsidian::DeepFreeze.call(value, seen) }
             super(**attributes)
           end
         end
