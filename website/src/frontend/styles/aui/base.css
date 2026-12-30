@@ -23,7 +23,7 @@
   :root:not([data-aui-modality="pointer"])
     .aui-root
     :focus-visible:not([data-aui-focus-suppress]),
-  :root[data-aui-modality="keyboard"]
+  :host(:not([data-aui-modality="pointer"]))
     .aui-root
     :focus-visible:not([data-aui-focus-suppress]) {
     outline: 2px solid var(--aui-focus-ring);
@@ -46,6 +46,8 @@
       dialog.aui-dialog,
       .aui-hover-preview,
       .aui-graph,
+      .aui-search-panel,
+      .aui-shortcut-settings,
       .aui-disclosure,
       .aui-banner
     ) {
@@ -65,7 +67,16 @@
       .aui-dialog__body,
       .aui-drawer__body,
       .aui-hover-preview__body,
+      .aui-search-panel__results,
+      .aui-shortcut-settings__list,
       .aui-trajectory__viewport,
+      .aui-file-nav__tree-host,
+      .aui-file-nav__rules-list,
+      .aui-file-viewer__body,
+      .aui-file-viewer__image-stage,
+      .aui-organizer__list,
+      .aui-organizer__pinned-list,
+      .aui-organizer-tree__scroll,
       pre
     ) {
     scrollbar-width: thin;

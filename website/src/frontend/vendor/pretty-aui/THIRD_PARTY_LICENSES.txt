@@ -6,7 +6,7 @@ Third-Party Notices for Vendored pretty-aui Browser Runtime
 
 ### `jekyll-obsidian`
 
-Portions of `@pretty-aui/wikilink` (OFM syntax rules, preview allowlist sanitization, relationship graph interaction rules, and heading outline tracking) and the corresponding `pretty-aui` knowledge registry recipes are adapted from `jekyll-obsidian`:
+Portions of `@pretty-aui/wikilink` (OFM syntax rules, preview allowlist sanitization, relationship graph interaction rules, and heading outline tracking) and the corresponding `pretty-aui` knowledge and SSR search dialog (`search-dialog`) registry recipes are adapted from `jekyll-obsidian`:
 
 ```text
 MIT License
@@ -34,7 +34,7 @@ SOFTWARE.
 
 ### DeepSeek Harness
 
-The new-chat and thinking icon artwork in the web DOM icons recipe is adapted from DeepSeek Harness. The MIT license above applies to this artwork with the following copyright notice.
+The new-chat and thinking icon artwork in the web DOM `icons` recipe, the searchable inline shortcut reference and keybinding recorder layout in `shortcut-settings`, and the right-sidebar dock, workspace file browser/navigator, and document preview interaction flows in `companion-dock`, `file-tree`, and `file-viewer` are adapted from DeepSeek Harness. The MIT license above applies to this code and artwork with the following copyright notice.
 
 Copyright (c) 2026 DeepSeek
 

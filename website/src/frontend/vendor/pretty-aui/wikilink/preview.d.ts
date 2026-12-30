@@ -19,7 +19,9 @@ export interface SanitizePreviewOptions {
     baseUrl?: string;
     catalogBaseUrl?: string;
     contentSelector?: string;
+    metadataSelector?: string;
     maxNodes?: number;
+    preserveLeadingBlocks?: boolean;
 }
 export interface SanitizedPreviewResult {
     readonly fragment: DocumentFragment;
@@ -47,10 +49,11 @@ export interface MountedPreviewCard {
     destroy?(): void;
 }
 export interface HoverPreviewControllerOptions {
-    root?: Document | HTMLElement;
+    root?: Document | ShadowRoot | HTMLElement;
     baseUrl?: string;
     anchorSelector?: string;
     contentSelector?: string;
+    metadataSelector?: string;
     loadCatalog: (signal: AbortSignal) => Promise<PreviewCatalog>;
     fetchHtml?: (url: string, signal: AbortSignal) => Promise<Response>;
     mountCard: (context: PreviewCardMountContext) => MountedPreviewCard;

@@ -1,6 +1,7 @@
 import { type Destroyable } from "../core/dom.js";
 export type GraphMode = "compact" | "expanded" | "global";
 export type GraphEdgeKind = "link" | "embed";
+export type GraphPayloadStatus = "complete" | "partial" | "stats_only";
 export interface GraphNodeInput {
     readonly id: string;
     readonly title: string;
@@ -14,9 +15,11 @@ export interface GraphEdgeInput {
     readonly count?: number;
 }
 export interface GraphPayloadInput {
+    readonly status?: GraphPayloadStatus;
+    readonly partial?: boolean;
+    readonly truncated?: boolean;
     readonly currentId?: string;
     readonly current_id?: string;
-    readonly truncated?: boolean;
     readonly totalNodes?: number;
     readonly totalEdges?: number;
     readonly total_nodes?: number;
@@ -33,14 +36,25 @@ export declare const MAX_SIMULATION_TICKS = 180;
 export declare const GRAPH_HIT_PADDING_PX = 4;
 export declare function computeGraphScreenRadius(worldRadius: number, scale: number): number;
 export type ValidatedGraphOutcome = {
-    readonly status: "ready";
+    readonly status: "complete";
+    readonly partial: false;
     readonly currentId: string | null;
+    readonly totalNodes: number;
+    readonly totalEdges: number;
     readonly nodes: readonly GraphNodeRecord[];
     readonly edges: readonly GraphEdgeRecord[];
 } | {
-    readonly status: "truncated";
+    readonly status: "partial";
+    readonly partial: true;
+    readonly currentId: string | null;
     readonly totalNodes: number;
     readonly totalEdges: number;
+    readonly nodes: readonly GraphNodeRecord[];
+    readonly edges: readonly GraphEdgeRecord[];
+} | {
+    readonly status: "stats_only";
+    readonly totalNodes: number | null;
+    readonly totalEdges: number | null;
 };
 export interface GraphNodeRecord {
     readonly index: number;
