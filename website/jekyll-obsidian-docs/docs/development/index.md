@@ -71,7 +71,7 @@ The build manifest records each theme's and feature's deployable files. Each the
 
 The website checks in the pretty-aui browser modules, declarations and source maps under `src/frontend/vendor/pretty-aui`. Published assets include the licenses and omit source maps. The build checks lazy dependencies using esbuild imports and keeps file hashes and initial script sizes in the private build cache.
 
-Set `PRETTY_AUI_ROOT` to a local checkout of [pretty-aui](https://github.com/wowfun/pretty-aui). The current files were generated from a working tree based on `2d7e246a0f1816b2c38dc4dc437879b8dba72913` with local changes to the shared UI and preview sanitizer. That commit alone cannot reproduce this snapshot. Verify the generated files against the source checkout before release.
+Set `PRETTY_AUI_ROOT` to a local checkout of [pretty-aui](https://github.com/wowfun/pretty-aui). The current files were generated from a working tree based on `862691b5ce60122f95bd9250aed788c4e3bcb720` with local `search-dialog` base-URL hoisting. That commit alone cannot reproduce this snapshot. Verify the generated files against the source checkout before release.
 
 To refresh the runtime, graph and search recipes, and styles from one checkout, run these commands in `website/`. Review local changes in the vendor, UI and stylesheet directories first. The vendor command removes obsolete files from its destination.
 
