@@ -125,6 +125,7 @@ export async function renderMermaid(): Promise<void> {
   await document.fonts?.ready;
   const bodyStyle = getComputedStyle(document.body);
 
+  const ink = cssToken("--ink", "#202333");
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
@@ -134,13 +135,15 @@ export async function renderMermaid(): Promise<void> {
       fontSize: bodyStyle.fontSize || "16px",
       background: cssToken("--surface", "#ffffff"),
       primaryColor: cssToken("--violet-soft", "#ece9ff"),
-      primaryTextColor: cssToken("--ink", "#202333"),
+      primaryTextColor: ink,
+      nodeTextColor: ink,
+      textColor: ink,
       primaryBorderColor: cssToken("--violet", "#6e5bd4"),
       lineColor: cssToken("--graphite", "#5e6678"),
       secondaryColor: cssToken("--teal-soft", "#dcefee"),
       tertiaryColor: cssToken("--frost", "#f7f8fc"),
       noteBkgColor: cssToken("--surface", "#ffffff"),
-      noteTextColor: cssToken("--ink", "#202333")
+      noteTextColor: ink
     }
   });
 

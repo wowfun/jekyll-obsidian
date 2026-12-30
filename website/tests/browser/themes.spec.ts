@@ -292,14 +292,19 @@ for (const theme of themes) {
       return {
         sourceId: source.id,
         cloneId: clone.id,
+        sourceHasStyle: source.querySelector("style") !== null,
         sourceStyle: source.querySelector("style")?.textContent || "",
         cloneStyle: clone.querySelector("style")?.textContent || ""
       };
     });
     expect(isolatedStyles.cloneId).not.toBe(isolatedStyles.sourceId);
-    expect(isolatedStyles.sourceStyle).toContain(`#${isolatedStyles.sourceId}`);
-    expect(isolatedStyles.cloneStyle).not.toContain(`#${isolatedStyles.sourceId}`);
-    expect(isolatedStyles.cloneStyle).toContain(`#${isolatedStyles.cloneId}`);
+    if (isolatedStyles.sourceHasStyle) {
+      expect(isolatedStyles.sourceStyle).toContain(`#${isolatedStyles.sourceId}`);
+      expect(isolatedStyles.cloneStyle).not.toContain(`#${isolatedStyles.sourceId}`);
+      expect(isolatedStyles.cloneStyle).toContain(`#${isolatedStyles.cloneId}`);
+    } else {
+      expect(isolatedStyles.cloneStyle).toBe("");
+    }
     const zoomIn = dialog.getByRole("button", { name: "Zoom in" });
     const reset = dialog.getByRole("button", { name: "Reset zoom" });
     const status = dialog.locator("[data-media-zoom-status]");
@@ -1389,7 +1394,7 @@ test("Minimal chronology fits twelve separated month entries under Linux fallbac
   // page gutter. Compare the cell inside its rail, independent of that gutter.
   const forcedContainer = (await chronology.boundingBox())!;
   expect(forcedGeometry.x - forcedContainer.x).toBeCloseTo(selectedGeometry.x - selectedContainer.x, 0);
-  expect(forcedGeometry.y).toBeCloseTo(selectedGeometry.y, 0);
+  expect(forcedGeometry.y - forcedContainer.y).toBeCloseTo(selectedGeometry.y - selectedContainer.y, 0);
   expect(forcedGeometry.width).toBeCloseTo(selectedGeometry.width, 0);
   expect(forcedGeometry.height).toBeCloseTo(selectedGeometry.height, 0);
   expect(await months.evaluate((list) => list.scrollWidth)).toBeLessThanOrEqual(

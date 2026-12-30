@@ -21,6 +21,7 @@ module JekyllObsidian
         table: true,
         autolink: true,
         tasklist: true,
+        header_ids: "",
         footnotes: true,
         math_dollars: true,
         math_code: true,

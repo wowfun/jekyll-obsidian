@@ -5,5 +5,5 @@ gemspec path: ".."
 
 group :development, :test do
   gem "rake", "~> 13.2"
-  gem "minitest", "~> 6.0"
+  gem "minitest", "~> 6.1"
 end

@@ -170,7 +170,12 @@ describe("localized Mermaid diagrams", () => {
       await renderMermaid();
 
       expect(mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({
-        themeVariables: expect.objectContaining({ fontSize: "17px" })
+        themeVariables: expect.objectContaining({
+          fontSize: "17px",
+          primaryTextColor: expect.any(String),
+          nodeTextColor: expect.any(String),
+          textColor: expect.any(String)
+        })
       }));
     } finally {
       document.body.style.removeProperty("font-size");
