@@ -2,6 +2,7 @@ import {
   DisposeBag,
   getOwnerDocument,
   getOwnerWindow,
+  isComposingKeyEvent,
   observeThemeAncestors,
   prefersReducedMotion,
   resolveEffectiveTheme,
@@ -25,9 +26,21 @@ export interface RelationshipGraphLabels {
   readonly title?: string;
   readonly description?: string;
   readonly summary?: string;
+  readonly partialSummary?: string;
   readonly nodeAria?: string;
+  readonly statsOnly?: string;
+  readonly statsOnlyUnknown?: string;
   readonly truncated?: string;
   readonly unavailable?: string;
+  readonly searchPlaceholder?: string;
+  readonly searchAriaLabel?: string;
+  readonly searchCount?: string;
+}
+
+export interface GraphSearchResult {
+  readonly query: string;
+  readonly matchCount: number;
+  readonly primaryId: string | null;
 }
 
 export interface MountRelationshipGraphOptions {
@@ -38,6 +51,7 @@ export interface MountRelationshipGraphOptions {
   readonly currentId?: string;
   readonly scope?: "local" | "global";
   readonly mode?: GraphMode;
+  readonly searchable?: boolean;
   readonly labels?: RelationshipGraphLabels;
   readonly reducedMotion?: boolean;
   readonly stageClassName?: string;
@@ -50,10 +64,19 @@ export interface MountRelationshipGraphOptions {
 }
 
 export interface MountedRelationshipGraph extends Destroyable {
-  readonly status: "ready" | "truncated" | "error";
+  readonly status: "complete" | "partial" | "stats_only" | "error";
+  readonly partial: boolean;
   readonly scale: number;
   readonly paused: boolean;
   readonly disposed: boolean;
+  setSearchQuery(
+    query: string,
+    options?: { center?: boolean; focusLink?: boolean },
+  ): GraphSearchResult;
+  focusNode(
+    nodeId: string | null,
+    options?: { center?: boolean; focusLink?: boolean },
+  ): boolean;
   redraw(): void;
 }
 
@@ -88,9 +111,10 @@ export function mountRelationshipGraph(
   mounts.set(container, bag);
 
   const makeInactiveResult = (
-    status: "error" | "truncated",
+    status: "error" | "stats_only",
   ): MountedRelationshipGraph => ({
     status,
+    partial: false,
     get scale() {
       return 1;
     },
@@ -100,10 +124,18 @@ export function mountRelationshipGraph(
     get disposed() {
       return bag.isDestroyed;
     },
+    setSearchQuery: (query: string) => ({
+      query: query.trim(),
+      matchCount: 0,
+      primaryId: null,
+    }),
+    focusNode: () => false,
     redraw: () => undefined,
     destroy: () => bag.destroy(),
   });
 
+  const hadGraphModeAttr = container.dataset["graphMode"] !== undefined;
+  const previousGraphMode = container.dataset["graphMode"];
   const mode: GraphMode =
     options.mode ??
     (container.dataset["graphMode"] === "expanded" ||
@@ -135,7 +167,14 @@ export function mountRelationshipGraph(
     mounts.delete(container);
     if (originalStatus) originalStatus.textContent = statusText;
     else statusEl.remove();
+    if (hadGraphModeAttr && previousGraphMode !== undefined) {
+      container.dataset["graphMode"] = previousGraphMode;
+    } else {
+      delete container.dataset["graphMode"];
+    }
     delete container.dataset["graphReady"];
+    delete container.dataset["graphPartial"];
+    delete container.dataset["graphHasToolbar"];
     delete container.dataset["graphError"];
     delete container.dataset["graphBoundedFallback"];
     delete container.dataset["graphScale"];
@@ -169,16 +208,108 @@ export function mountRelationshipGraph(
     return makeInactiveResult("error");
   }
 
-  if (outcome.status === "truncated") {
+  const formatTemplate = (
+    template: string,
+    values: Readonly<Record<string, string | number>>,
+  ): string =>
+    template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key: string) =>
+      Object.prototype.hasOwnProperty.call(values, key)
+        ? String(values[key])
+        : match,
+    );
+
+  if (outcome.status === "stats_only") {
     container.dataset["graphBoundedFallback"] = "true";
     container.dataset["graphReady"] = "fallback";
-    statusEl.textContent = (
-      options.labels?.truncated ??
-      "Graph too large to display. Notes {notes} · Connections {relations}"
-    )
-      .replace("{notes}", String(outcome.totalNodes))
-      .replace("{relations}", String(outcome.totalEdges));
-    return makeInactiveResult("truncated");
+    const configuredTemplate =
+      options.labels?.statsOnly ?? options.labels?.truncated;
+    if (outcome.totalNodes !== null && outcome.totalEdges !== null) {
+      statusEl.textContent = formatTemplate(
+        configuredTemplate ??
+          "Graph too large to display. Notes {notes} · Connections {relations}",
+        { notes: outcome.totalNodes, relations: outcome.totalEdges },
+      );
+    } else if (options.labels?.statsOnlyUnknown) {
+      statusEl.textContent = options.labels.statsOnlyUnknown;
+    } else if (
+      configuredTemplate &&
+      !configuredTemplate.includes("{notes}") &&
+      !configuredTemplate.includes("{relations}")
+    ) {
+      statusEl.textContent = configuredTemplate;
+    } else {
+      statusEl.textContent = "Graph too large to display.";
+    }
+    return makeInactiveResult("stats_only");
+  }
+
+  const isPartial = outcome.status === "partial";
+  if (isPartial) {
+    container.dataset["graphPartial"] = "true";
+  }
+
+  const existingSearchInput = container.querySelector<HTMLInputElement>(
+    "[data-graph-search]",
+  );
+  const enableSearchToolbar =
+    !existingSearchInput &&
+    (options.searchable === true ||
+      container.dataset["graphSearchable"] === "true");
+  let toolbarEl: HTMLDivElement | null = null;
+  let searchInputEl: HTMLInputElement | null = existingSearchInput;
+  const existingSearchCountEl = container.querySelector<HTMLSpanElement>(
+    "[data-graph-search-count]",
+  );
+  const originalSearchCountText = existingSearchCountEl?.textContent ?? "";
+  const originalSearchCountHidden = existingSearchCountEl?.hidden ?? false;
+  let searchCountEl: HTMLSpanElement | null = existingSearchCountEl;
+  let searchLiveEl: HTMLSpanElement | null = null;
+  let searchLiveTimer: ReturnType<typeof setTimeout> | undefined;
+  bag.add(() => {
+    if (searchLiveTimer !== undefined) {
+      clearTimeout(searchLiveTimer);
+      searchLiveTimer = undefined;
+    }
+  });
+
+  if (existingSearchCountEl) {
+    bag.add(() => {
+      existingSearchCountEl.textContent = originalSearchCountText;
+      existingSearchCountEl.hidden = originalSearchCountHidden;
+    });
+  }
+
+  if (enableSearchToolbar) {
+    toolbarEl = doc.createElement("div");
+    toolbarEl.className = "aui-graph__toolbar";
+    toolbarEl.dataset["graphToolbar"] = "";
+    const inp = doc.createElement("input");
+    inp.type = "search";
+    inp.className = "aui-graph__search";
+    inp.dataset["graphSearch"] = "";
+    inp.autocomplete = "off";
+    inp.spellcheck = false;
+    const searchLabel =
+      options.labels?.searchAriaLabel ??
+      options.labels?.searchPlaceholder ??
+      "Filter concepts in graph";
+    inp.setAttribute("aria-label", searchLabel);
+    inp.placeholder = options.labels?.searchPlaceholder ?? "Filter concepts…";
+    const cnt = doc.createElement("span");
+    cnt.className = "aui-graph__search-count";
+    cnt.dataset["graphSearchCount"] = "";
+    cnt.setAttribute("aria-hidden", "true");
+    cnt.hidden = true;
+    const live = doc.createElement("span");
+    live.className = "visually-hidden aui-sr-only";
+    live.dataset["graphSearchLive"] = "";
+    live.setAttribute("aria-live", "polite");
+    live.setAttribute("aria-atomic", "true");
+    toolbarEl.append(inp, cnt, live);
+    searchInputEl = inp;
+    searchCountEl = cnt;
+    searchLiveEl = live;
+    container.dataset["graphHasToolbar"] = "true";
   }
 
   const stage = doc.createElement("div");
@@ -211,14 +342,33 @@ export function mountRelationshipGraph(
   }
 
   // A localized summary can wrap and change the available height. Measure the final layout.
-  statusEl.textContent = (
-    options.labels?.summary ?? "Notes {notes} · Connections {relations}"
-  )
-    .replace("{notes}", String(outcome.nodes.length))
-    .replace("{relations}", String(outcome.edges.length));
+  if (isPartial) {
+    statusEl.textContent = formatTemplate(
+      options.labels?.partialSummary ??
+        "Showing {shownNodes} of {totalNodes} notes · {shownRelations} of {totalRelations} connections",
+      {
+        shownNodes: outcome.nodes.length,
+        totalNodes: outcome.totalNodes,
+        shownRelations: outcome.edges.length,
+        totalRelations: outcome.totalEdges,
+        notes: outcome.nodes.length,
+        relations: outcome.edges.length,
+      },
+    );
+  } else {
+    statusEl.textContent = formatTemplate(
+      options.labels?.summary ?? "Notes {notes} · Connections {relations}",
+      { notes: outcome.nodes.length, relations: outcome.edges.length },
+    );
+  }
 
   stage.append(canvas, overlay);
-  container.prepend(stage);
+  if (toolbarEl) {
+    container.prepend(toolbarEl, stage);
+    bag.add(() => toolbarEl?.remove());
+  } else {
+    container.prepend(stage);
+  }
   bag.add(() => stage.remove());
 
   let needsInitialLayout = stage.clientWidth === 0 || stage.clientHeight === 0;
@@ -499,6 +649,23 @@ export function mountRelationshipGraph(
   const screenY = new Float32Array(nCount);
   const baseScreenR = new Float32Array(nCount);
   const screenR = new Float32Array(nCount);
+  const searchMatches = new Uint8Array(nCount);
+  let normalizedTitles: string[] | null = null;
+  let normalizedIds: string[] | null = null;
+  const ensureSearchIndex = (): void => {
+    if (normalizedTitles && normalizedIds) return;
+    normalizedTitles = engine.nodes.map((n) =>
+      n.title.normalize("NFC").toLowerCase(),
+    );
+    normalizedIds = engine.nodes.map((n) =>
+      n.id.normalize("NFC").toLowerCase(),
+    );
+  };
+  let hasActiveSearch = false;
+  let searchMatchCount = 0;
+  let searchPrimaryIndex = -1;
+  let lastSearchRawQuery = "";
+  let pinnedFocusIndex = -1;
   const titleWidths = new Array<number>(nCount).fill(0);
   const activeWidths: number[] = [];
   const acceptedTitles = new Uint16Array(nCount);
@@ -552,14 +719,213 @@ export function mountRelationshipGraph(
       }
     }
   };
-  function setHighlight(index: number): void {
-    if (index === hoveredIndex) return;
-    hoveredIndex = index;
+  const getEffectiveFocusIndex = (): number => {
+    if (hoveredIndex >= 0) return hoveredIndex;
+    if (pinnedFocusIndex >= 0) return pinnedFocusIndex;
+    if (hasActiveSearch && searchPrimaryIndex >= 0) return searchPrimaryIndex;
+    return -1;
+  };
+
+  const triggerHighlightTransition = (): void => {
     fadeStart = win.performance.now();
     fadeEnd = fadeStart + 140;
     if (activityPaused || reduced) advanceHighlight(fadeEnd);
     scheduleDraw();
+  };
+
+  function setHighlight(index: number): void {
+    if (index === hoveredIndex) return;
+    hoveredIndex = index;
+    triggerHighlightTransition();
   }
+
+  const centerCameraOnIndex = (idx: number): void => {
+    if (idx < 0 || idx >= nCount) return;
+    zoom = null;
+    const sx = engine.worldToScreenX(engine.x[idx]!);
+    const sy = engine.worldToScreenY(engine.y[idx]!);
+    engine.panBy(engine.width / 2 - sx, engine.height / 2 - sy);
+  };
+
+  const setSearchQuery = (
+    rawQuery: string,
+    searchOpts?: { center?: boolean; focusLink?: boolean },
+  ): GraphSearchResult => {
+    lastSearchRawQuery = rawQuery;
+    const trimmed = rawQuery.trim();
+    if (searchInputEl && searchInputEl.value !== rawQuery) {
+      searchInputEl.value = rawQuery;
+    }
+    const norm = trimmed.normalize("NFC").toLowerCase();
+    searchMatchCount = 0;
+    searchPrimaryIndex = -1;
+    hasActiveSearch = norm.length > 0;
+    if (hasActiveSearch) {
+      ensureSearchIndex();
+      pinnedFocusIndex = -1;
+    }
+    let bestRank = 99;
+    let bestDeg = -1;
+    for (let i = 0; i < nCount; i += 1) {
+      let rank = 99;
+      if (hasActiveSearch) {
+        const nt = normalizedTitles![i]!;
+        const ni = normalizedIds![i]!;
+        if (nt === norm || ni === norm) rank = 0;
+        else if (nt.startsWith(norm)) rank = 1;
+        else if (ni.startsWith(norm)) rank = 2;
+        else if (nt.includes(norm)) rank = 3;
+        else if (ni.includes(norm)) rank = 4;
+      }
+      const nextFlag = rank < 99 ? 1 : 0;
+      if (searchMatches[i] !== nextFlag) {
+        searchMatches[i] = nextFlag;
+        const el = linkEls[i]!;
+        if (nextFlag === 1) {
+          el.dataset["searchMatch"] = "true";
+        } else {
+          delete el.dataset["searchMatch"];
+        }
+      }
+      if (!nextFlag) continue;
+      searchMatchCount += 1;
+      const deg = engine.nodes[i]!.degree;
+      if (rank < bestRank || (rank === bestRank && deg > bestDeg)) {
+        bestRank = rank;
+        bestDeg = deg;
+        searchPrimaryIndex = i;
+      }
+    }
+
+    const countText = hasActiveSearch
+      ? formatTemplate(
+          options.labels?.searchCount ?? "{matches} of {total} notes",
+          { matches: searchMatchCount, total: nCount },
+        )
+      : "";
+
+    if (searchCountEl) {
+      searchCountEl.hidden = !hasActiveSearch;
+      searchCountEl.textContent = countText;
+    }
+
+    if (searchLiveEl) {
+      if (searchLiveTimer !== undefined) {
+        clearTimeout(searchLiveTimer);
+        searchLiveTimer = undefined;
+      }
+      if (!hasActiveSearch) {
+        searchLiveEl.textContent = "";
+      } else {
+        const liveTarget = searchLiveEl;
+        searchLiveTimer = setTimeout(() => {
+          searchLiveTimer = undefined;
+          if (!bag.isDestroyed) {
+            liveTarget.textContent = countText;
+          }
+        }, 250);
+      }
+    }
+
+    if (searchOpts?.center && searchPrimaryIndex >= 0) {
+      centerCameraOnIndex(searchPrimaryIndex);
+    }
+    if (searchOpts?.focusLink && searchPrimaryIndex >= 0) {
+      linkEls[searchPrimaryIndex]?.focus({ preventScroll: true });
+    }
+    triggerHighlightTransition();
+    return {
+      query: trimmed,
+      matchCount: searchMatchCount,
+      primaryId:
+        searchPrimaryIndex >= 0
+          ? (engine.nodes[searchPrimaryIndex]?.id ?? null)
+          : null,
+    };
+  };
+
+  const focusNode = (
+    nodeId: string | null,
+    focusOpts?: { center?: boolean; focusLink?: boolean },
+  ): boolean => {
+    if (!nodeId) {
+      pinnedFocusIndex = -1;
+      triggerHighlightTransition();
+      return false;
+    }
+    const idx = engine.nodes.findIndex((n) => n.id === nodeId);
+    if (idx < 0) return false;
+    pinnedFocusIndex = idx;
+    if (focusOpts?.center) {
+      centerCameraOnIndex(idx);
+    }
+    if (focusOpts?.focusLink) {
+      linkEls[idx]?.focus({ preventScroll: true });
+    }
+    triggerHighlightTransition();
+    return true;
+  };
+
+  if (searchInputEl) {
+    bag.listen(searchInputEl, "input", () => {
+      setSearchQuery(searchInputEl.value);
+    });
+    bag.listen(searchInputEl, "keydown", (ev: KeyboardEvent) => {
+      if (isComposingKeyEvent(ev)) return;
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (searchInputEl.value === lastSearchRawQuery) {
+          if (searchPrimaryIndex >= 0) {
+            centerCameraOnIndex(searchPrimaryIndex);
+            linkEls[searchPrimaryIndex]?.focus({ preventScroll: true });
+            triggerHighlightTransition();
+          }
+        } else {
+          setSearchQuery(searchInputEl.value, {
+            center: true,
+            focusLink: true,
+          });
+        }
+      } else if (ev.key === "Escape" && searchInputEl.value.length > 0) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        searchInputEl.value = "";
+        setSearchQuery("");
+      }
+    });
+  }
+
+  bag.listen(container, "keydown", (ev: KeyboardEvent) => {
+    if (isComposingKeyEvent(ev)) return;
+    if (ev.key === "Escape" && pinnedFocusIndex >= 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      pinnedFocusIndex = -1;
+      triggerHighlightTransition();
+    }
+  });
+
+  const isNodeDimmed = (nodeIdx: number, activeIdx: number): boolean => {
+    if (hasActiveSearch) {
+      if (searchMatchCount === 0) return true;
+      return (
+        searchMatches[nodeIdx] !== 1 &&
+        !(activeIdx >= 0 && engine.isNeighbor(activeIdx, nodeIdx))
+      );
+    }
+    return activeIdx >= 0 && !engine.isNeighbor(activeIdx, nodeIdx);
+  };
+
+  const isEdgeDimmed = (u: number, v: number, activeIdx: number): boolean => {
+    if (hasActiveSearch) {
+      if (searchMatchCount === 0) return true;
+      const betweenMatches = searchMatches[u] === 1 && searchMatches[v] === 1;
+      const incidentToActive =
+        activeIdx >= 0 && (u === activeIdx || v === activeIdx);
+      return !betweenMatches && !incidentToActive;
+    }
+    return activeIdx >= 0 && u !== activeIdx && v !== activeIdx;
+  };
 
   function advanceHighlight(now: number): void {
     if (!fadeEnd) return;
@@ -568,18 +934,20 @@ export function mountRelationshipGraph(
       now >= fadeEnd
         ? 1
         : Math.max(0, (now - fadeStart) / (fadeEnd - fadeStart));
+    const activeIdx = getEffectiveFocusIndex();
+    const zeroMatchSearch = hasActiveSearch && searchMatchCount === 0;
     for (let i = 0; i < nodeDim.length; i++) {
-      const target = Number(
-        hoveredIndex >= 0 && !engine.isNeighbor(hoveredIndex, i),
-      );
+      const target = zeroMatchSearch
+        ? 0.82
+        : Number(isNodeDimmed(i, activeIdx));
       nodeDim[i] = nodeDim[i]! + (target - nodeDim[i]!) * t;
     }
     for (let i = 0; i < edgeDim.length; i++) {
-      const target = Number(
-        hoveredIndex >= 0 &&
-          engine.edgeSrc[i] !== hoveredIndex &&
-          engine.edgeDst[i] !== hoveredIndex,
-      );
+      const u = engine.edgeSrc[i]!;
+      const v = engine.edgeDst[i]!;
+      const target = zeroMatchSearch
+        ? 0.85
+        : Number(isEdgeDimmed(u, v, activeIdx));
       edgeDim[i] = edgeDim[i]! + (target - edgeDim[i]!) * t;
     }
     fadeStart = now;
@@ -618,10 +986,11 @@ export function mountRelationshipGraph(
     ctx.clearRect(0, 0, viewW, viewH);
 
     // Paint unrelated edges first so highlighted connections remain visible.
+    const activeIndex = getEffectiveFocusIndex();
     const eCount = engine.edges.length;
     const drawEdgePass = (kind: number, dimmedPass: boolean) => {
       ctx.save();
-      const incident = hoveredIndex >= 0 && !dimmedPass;
+      const incident = activeIndex >= 0 && !dimmedPass;
       const alpha = incident ? 0.95 : kind === 1 ? 0.85 : 0.52;
       ctx.strokeStyle = incident
         ? pal.accent
@@ -636,9 +1005,7 @@ export function mountRelationshipGraph(
         if (engine.edgeKind[e] !== kind) continue;
         const u = engine.edgeSrc[e]!;
         const v = engine.edgeDst[e]!;
-        const dimmed =
-          hoveredIndex !== -1 && u !== hoveredIndex && v !== hoveredIndex;
-        if (dimmed !== dimmedPass) continue;
+        if (isEdgeDimmed(u, v, activeIndex) !== dimmedPass) continue;
         const ux = screenX[u]!;
         const uy = screenY[u]!;
         const vx = screenX[v]!;
@@ -672,21 +1039,28 @@ export function mountRelationshipGraph(
       if (hasPath) ctx.stroke();
       ctx.restore();
     };
-    if (hoveredIndex >= 0) {
+    if (activeIndex >= 0 || hasActiveSearch) {
       drawEdgePass(0, true);
       drawEdgePass(1, true);
     }
-    drawEdgePass(0, false);
-    drawEdgePass(1, false);
+    if (!(hasActiveSearch && searchMatchCount === 0)) {
+      drawEdgePass(0, false);
+      drawEdgePass(1, false);
+    }
 
-    // Batch visible discs of matching opacity, then paint the active disc on top.
+    // Batch visible discs of matching opacity, then paint accented discs on top.
+    const isNodeAccented = (idx: number): boolean =>
+      idx === activeIndex || (hasActiveSearch && searchMatches[idx] === 1);
+    const hasAccentedNodes =
+      activeIndex >= 0 || (hasActiveSearch && searchMatchCount > 0);
+
     const drawNodePass = (accentPass: boolean) => {
       ctx.save();
       let batchAlpha = -1;
       let hasArc = false;
       ctx.fillStyle = accentPass ? pal.accent : pal.node;
       for (let i = 0; i < nCount; i += 1) {
-        const isAccent = i === hoveredIndex;
+        const isAccent = isNodeAccented(i);
         if (isAccent !== accentPass) continue;
         const sx = screenX[i]!;
         const sy = screenY[i]!;
@@ -708,7 +1082,7 @@ export function mountRelationshipGraph(
       ctx.restore();
     };
     drawNodePass(false);
-    if (hoveredIndex >= 0) drawNodePass(true);
+    if (hasAccentedNodes) drawNodePass(true);
 
     ctx.save();
     ctx.textBaseline = "top";
@@ -722,9 +1096,9 @@ export function mountRelationshipGraph(
     const top = (i: number) => screenY[i]! + screenR[i]! + 3;
     ctx.font = activeFont;
     const activeWidth =
-      hoveredIndex >= 0 && measuredFont
-        ? (activeWidths[hoveredIndex] ??= ctx.measureText(
-            engine.nodes[hoveredIndex]!.title,
+      activeIndex >= 0 && measuredFont
+        ? (activeWidths[activeIndex] ??= ctx.measureText(
+            engine.nodes[activeIndex]!.title,
           ).width)
         : 0;
     const reserve = (i: number, w: number, h: number): boolean => {
@@ -734,7 +1108,7 @@ export function mountRelationshipGraph(
         return false;
       for (let k = 0; k < count; k++) {
         const other = acceptedTitles[k]!;
-        const active = other === hoveredIndex;
+        const active = other === activeIndex;
         const otherY = top(other);
         if (
           y >= otherY + (active ? activeFontSize : fontSize) + 1 ||
@@ -748,23 +1122,31 @@ export function mountRelationshipGraph(
       return true;
     };
     const showActive =
-      hoveredIndex >= 0 && reserve(hoveredIndex, activeWidth, activeFontSize);
+      activeIndex >= 0 && reserve(activeIndex, activeWidth, activeFontSize);
     ctx.font = baseFont;
     ctx.fillStyle = pal.muted;
-    for (const i of titlePriority) {
-      if (i === hoveredIndex || !reserve(i, titleWidths[i]!, fontSize))
-        continue;
+    const drawTitleFor = (i: number): void => {
+      if (i === activeIndex || !reserve(i, titleWidths[i]!, fontSize)) return;
       const tx = screenX[i]!;
       const ty = top(i);
       const title = engine.nodes[i]!.title;
       ctx.globalAlpha = opacity * (1 - 0.78 * nodeDim[i]!);
       ctx.strokeText(title, tx, ty);
       ctx.fillText(title, tx, ty);
+    };
+    if (hasActiveSearch && searchMatchCount > 0) {
+      for (const i of titlePriority) {
+        if (searchMatches[i] === 1) drawTitleFor(i);
+      }
+    }
+    for (const i of titlePriority) {
+      if (hasActiveSearch && searchMatches[i] === 1) continue;
+      drawTitleFor(i);
     }
     if (showActive) {
-      const tx = screenX[hoveredIndex]!;
-      const ty = top(hoveredIndex);
-      const title = engine.nodes[hoveredIndex]!.title;
+      const tx = screenX[activeIndex]!;
+      const ty = top(activeIndex);
+      const title = engine.nodes[activeIndex]!.title;
       ctx.globalAlpha = opacity;
       ctx.font = activeFont;
       ctx.strokeText(title, tx, ty);
@@ -993,6 +1375,10 @@ export function mountRelationshipGraph(
     const sy = ev.clientY - rect.top;
     zoom = null;
     justDraggedNode = -1;
+    if (pinnedFocusIndex >= 0) {
+      pinnedFocusIndex = -1;
+      triggerHighlightTransition();
+    }
     if (mode !== "compact" && ev.pointerType === "touch") {
       touches.set(ev.pointerId, [sx, sy]);
       if (touches.size > 1) {
@@ -1160,7 +1546,8 @@ export function mountRelationshipGraph(
   ensureLoop();
 
   return {
-    status: "ready",
+    status: outcome.status,
+    partial: isPartial,
     get scale() {
       return Math.round(engine.transform.scale * 100) / 100;
     },
@@ -1170,6 +1557,8 @@ export function mountRelationshipGraph(
     get disposed() {
       return bag.isDestroyed;
     },
+    setSearchQuery,
+    focusNode,
     redraw: () => {
       palette = null;
       draw();

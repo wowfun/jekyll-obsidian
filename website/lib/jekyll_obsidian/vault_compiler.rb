@@ -147,7 +147,7 @@ module JekyllObsidian
     ExpansionLimitExceeded = Class.new(StandardError)
     private_constant :ExpansionLimitExceeded
 
-    def initialize(request, html_publication: nil, include_html_projection: true, tag_policy_resolved: false, frontmatter_cache: nil, footer_links: nil, footer_locale: nil)
+    def initialize(request, html_publication: nil, include_html_projection: true, tag_policy_resolved: false, frontmatter_cache: nil, footer_links: nil, locale: nil, graph_href: nil)
       @request = request
       @owns_frontmatter_cache = frontmatter_cache.nil?
       @frontmatter_cache = frontmatter_cache || FrontMatter::Cache.new
@@ -169,6 +169,7 @@ module JekyllObsidian
       @html_document_sources = Set.new
       @transclusion_selection_cache = {}
       @url_builder = nil
+      @graph_href = graph_href || ->(route) { @url_builder.href(route) }
       @theme = "minimal"
       @features = THEME_FEATURE_DEFAULTS.fetch(@theme)
       @content_policy = ContentPolicy.resolve(nil).policy
@@ -177,8 +178,9 @@ module JekyllObsidian
       @analytics = disabled_analytics_config
       @contacts = []
       @footer_links = footer_links
-      @footer_locale = footer_locale || @config.lang
+      @locale = locale || @config.lang
       @navigation_config = default_navigation_config
+      @normalized_source_prefix = @config.source.to_s.unicode_normalize(:nfc).tr("\\", "/").sub(%r{\A\./+}, "").delete_suffix("/")
     end
 
     # Preparation is shared by pure compilation and the remote-input boundary.
@@ -266,11 +268,12 @@ module JekyllObsidian
       @diagnostics.concat(navigation.diagnostics)
       theme_config = EffectiveThemeConfig.new(
         theme: @theme,
+        locale: @locale,
         features: @features,
         content: @content,
         comments: @comments,
         analytics: @analytics,
-        footer: { "contacts" => @contacts, "links" => FooterLinks.present(@footer_links, @footer_locale) },
+        footer: { "contacts" => @contacts, "links" => FooterLinks.present(@footer_links, @locale) },
         navigation: navigation,
         home: @home_config,
         blog: @blog_config,
@@ -2346,7 +2349,8 @@ module JekyllObsidian
         when "catalog"
           json_file("/assets/website/catalog.v1.json", catalog_payload(model))
         when "graph"
-          json_file("/assets/website/graph.v1.json", graph_payload(model))
+          # Graph URLs already include the locale prefix so pruning measures the final payload.
+          json_file("/assets/website/graph.v1.json", graph_payload(model), localize_content: false)
         when "search"
           json_file("/assets/website/search.v1.json", search_payload(model))
         when "sitemap"
@@ -2390,24 +2394,26 @@ module JekyllObsidian
     end
 
     def graph_payload(model)
-      summary = { "schema_version" => 1, "nodes" => [], "edges" => [], "truncated" => true,
-        "total_nodes" => model.notes.length, "total_edges" => model.graph_edges.length }
-      return summary if model.notes.length > GraphBudget::GLOBAL_NODES || model.graph_edges.length > GraphBudget::GLOBAL_EDGES
-
-      payload = {
-        "schema_version" => 1,
-        "nodes" => model.notes.map do |note|
-          {
-            "id" => note.id,
-            "title" => note.title[0, GraphBudget::TITLE_LENGTH],
-            "url" => @url_builder.href(note.route),
-            "tags" => Array(note.properties["tags"]),
-            "degree" => model.graph_degrees.fetch(note.id)
-          }
-        end,
-        "edges" => model.graph_edges
-      }
-      JSON.generate(payload).bytesize <= GraphBudget::GLOBAL_BYTES ? payload : summary
+      raw_nodes = model.notes.map do |note|
+        {
+          "id" => note.id,
+          "title" => note.title[0, GraphBudget::TITLE_LENGTH],
+          "url" => @graph_href.call(note.route),
+          "tags" => Array(note.properties["tags"]),
+          "degree" => model.graph_degrees.fetch(note.id)
+        }
+      end
+      # Localized URLs can change how many nodes fit in each locale.
+      # Merging the two objects replaces two braces with a comma and the file's final newline.
+      header = { "schema_version" => 1 }
+      pruned = GraphBudget.prune(
+        nodes: raw_nodes,
+        edges: model.graph_edges,
+        max_nodes: GraphBudget::GLOBAL_NODES,
+        max_edges: GraphBudget::GLOBAL_EDGES,
+        max_bytes: GraphBudget::GLOBAL_BYTES - JSON.generate(header).bytesize
+      )
+      header.merge(pruned)
     end
 
     def search_payload(model)
@@ -2463,8 +2469,8 @@ module JekyllObsidian
       neighbours.transform_values(&:length)
     end
 
-    def json_file(route, payload)
-      GeneratedFile.new(route: route, content: "#{JSON.generate(payload)}\n", media_type: "application/json")
+    def json_file(route, payload, localize_content: true)
+      GeneratedFile.new(route: route, content: "#{JSON.generate(payload)}\n", media_type: "application/json", localize_content: localize_content)
     end
 
     def sitemap_xml(pages)

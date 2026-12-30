@@ -14,13 +14,9 @@
   </header>
   {% include website/graph-view.html mode="compact" %}
   <p class="local-graph__hint">{{ ui.graph_zoom_hint | escape }}</p>
-  <template data-local-graph-data>
+  <template data-local-graph-data data-graph-status="{{ local_graph.status }}"{% if local_graph.total_nodes %} data-total-nodes="{{ local_graph.total_nodes }}"{% endif %}{% if local_graph.total_edges %} data-total-edges="{{ local_graph.total_edges }}"{% endif %}>
     {% for node in local_graph.nodes %}<i data-graph-node data-node-id="{{ node.id | escape }}" data-node-title="{{ node.title | escape }}" data-node-url="{{ node.url | escape }}" data-node-degree="{{ node.degree }}"></i>{% endfor %}
     {% for edge in local_graph.edges %}<i data-graph-edge data-edge-source="{{ edge.source | escape }}" data-edge-target="{{ edge.target | escape }}" data-edge-kind="{{ edge.kind | escape }}" data-edge-count="{{ edge.count }}"></i>{% endfor %}
   </template>
-  {% if local_graph.truncated %}<p class="local-graph__limit">{{ ui.graph_limited | escape }}</p>{% endif %}
-  <details class="local-graph__fallback" data-graph-fallback>
-    <summary>{{ ui.graph_linked_notes | escape }}</summary>
-    <ul class="relation-list">{% for node in local_graph.nodes %}{% unless node.id == local_graph.current_id %}<li><a href="{{ node.url | escape }}">{{ node.title | escape }}</a></li>{% endunless %}{% endfor %}</ul>
-  </details>
+  {% if local_graph.status == 'partial' %}<p class="local-graph__limit">{{ ui.graph_limited | escape }}</p>{% endif %}
 </section>

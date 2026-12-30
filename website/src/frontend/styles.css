@@ -2222,12 +2222,16 @@
 
   .graph-view--expanded,
   .graph-view--global {
-    display: block;
-    block-size: 100%;
-    min-block-size: 480px;
+    grid-template-rows: minmax(0, 1fr);
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+
+  /* The recipe's 400px stage minimum would clip the toolbar or status
+     inside the fixed-height atlas and short modal viewports. */
+  .graph-view[data-graph-has-toolbar] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   .graph-status {
@@ -2241,7 +2245,8 @@
     pointer-events: none;
   }
 
-  .graph-view--compact .graph-status {
+  .graph-view--compact .graph-status,
+  .graph-view[data-graph-has-toolbar] .graph-status {
     position: static;
     min-inline-size: 0;
     padding: 0.1rem 0.55rem 0.35rem;
@@ -2260,12 +2265,6 @@
     font-size: 0.82rem;
     line-height: 1.55;
     text-align: center;
-  }
-
-  .local-graph__fallback {
-    margin-block-start: 0.35rem;
-    border-block-start: 1px solid var(--line);
-    padding-block-start: 0.65rem;
   }
 
   .source-actions {
@@ -2507,17 +2506,13 @@
   .no-js [data-topic-filter-nav],
   .no-js [data-archive-export-open],
   .no-js [data-archive-reading-toggle],
-  .no-js .local-graph__hint,
   .no-js [data-search-open],
   .no-js [data-color-scheme-toggle],
   .no-js .mobile-toolbar {
     display: none !important;
   }
 
-  html[data-graph-error="true"] .local-graph__actions,
-  html[data-graph-error="true"] .graph-view,
-  .no-js .local-graph__actions,
-  .no-js .graph-view {
+  html:is(.no-js, [data-graph-error="true"]) :is(.local-graph, .graph-view) {
     display: none;
   }
 
@@ -2651,11 +2646,6 @@
     min-inline-size: 4.75rem;
   }
 
-  .graph-view--expanded,
-  .graph-view--global {
-    min-block-size: 0;
-  }
-
   .website-dialog__sheet::before {
     justify-self: center;
     inline-size: 2.8rem;
@@ -2670,7 +2660,7 @@
     grid-template-rows: auto auto minmax(0, 1fr);
   }
 
-  .js .website-dialog [data-dialog-movable] {
+  .js .website-dialog :is([data-dialog-movable="browse"], [data-dialog-movable="context"]) {
     position: static;
     display: block;
     max-block-size: none;
@@ -2686,7 +2676,9 @@
 }
 
 @media (max-width: 520px) {
-  .theme-docs :is(.related-articles, .tab-collection) .minimal-post-card--with-image {
+  .search-box kbd { display: none; }
+
+  :is(.theme-docs, .theme-kb) :is(.related-articles, .tab-collection) .minimal-post-card--with-image {
     grid-template-columns: minmax(0, 1fr);
   }
 

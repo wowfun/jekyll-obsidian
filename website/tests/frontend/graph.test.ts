@@ -16,14 +16,14 @@ function graphMarkup(): string {
     <section data-local-graph-section>
       <button data-graph-open="global">Global</button>
       <button data-graph-open="local">Local</button>
-      <div data-graph-view data-graph-too-large="请使用下方的笔记链接。" data-graph-mode="compact" data-current-note-id="a"><p data-graph-status></p></div>
+      <div data-graph-view data-graph-unavailable="局部图不可用" data-graph-summary="{notes} 篇笔记 · {relations} 条关系" data-graph-mode="compact" data-current-note-id="a"><p data-graph-status></p></div>
       <template data-local-graph-data>
         <i data-graph-node data-node-id="a" data-node-title="Alpha" data-node-url="/a/" data-node-degree="1"></i>
         <i data-graph-node data-node-id="b" data-node-title="Beta" data-node-url="/b/" data-node-degree="9"></i>
         <i data-graph-edge data-edge-source="a" data-edge-target="b" data-edge-kind="link" data-edge-count="1"></i>
       </template>
     </section>
-    <dialog data-dialog="graph-global"><button data-dialog-close>Close</button><div data-graph-dialog-view="global" data-graph-mode="global" data-current-note-id="a" data-graph-too-large="Complete graph is too large to render interactively."><p data-graph-status></p></div></dialog>
+    <dialog data-dialog="graph-global"><button data-dialog-close>Close</button><div data-graph-dialog-view="global" data-graph-mode="global" data-current-note-id="a" data-graph-summary="Notes {notes} · Connections {relations}"><p data-graph-status></p></div></dialog>
     <dialog data-dialog="graph-local"><button data-dialog-close>Close</button><div data-graph-dialog-view="local" data-graph-mode="expanded" data-current-note-id="a"><p data-graph-status></p></div></dialog>
   `;
 }
@@ -55,9 +55,10 @@ describe("interactive graphs", () => {
     const { initialiseGraphs } = await import('../../src/frontend/graph');
     initialiseGraphs();
     expect(document.querySelector('[data-graph-view] canvas')).toBeNull();
-    expect(document.querySelector('[data-graph-view] [data-graph-status]')?.textContent).toBe("请使用下方的笔记链接。");
+    expect(document.querySelector('[data-graph-view] [data-graph-status]')?.textContent).toBe("局部图不可用");
     expect(document.querySelector('[data-graph-view]')?.getAttribute('data-graph-bounded-fallback')).toBe('true');
   });
+  let disposeDialogs: () => void;
   beforeEach(async () => {
     vi.resetModules();
     document.body.innerHTML = graphMarkup();
@@ -74,11 +75,13 @@ describe("interactive graphs", () => {
     };
     // Cold dependency transforms are setup; rendering retains its normal
     // five-second budget. Import after mocks and resetModules for isolation.
+    disposeDialogs = (await import("../../src/frontend/dialogs")).initialiseDialogs();
     await import("../../src/frontend/graph");
   }, 60000);
 
   afterEach(() => {
     window.dispatchEvent(new Event("pagehide"));
+    disposeDialogs();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -259,6 +262,17 @@ describe("interactive graphs", () => {
     expect(Number(view.dataset.graphScale)).toBeGreaterThan(1);
   });
 
+  it("rejects a global graph over 512 KiB even when the JSON and node count are valid", async () => {
+    const body = JSON.stringify({ schema_version: 1, nodes: [], edges: [] }).padEnd(524_289);
+    vi.spyOn(window, "fetch").mockResolvedValue(new Response(body));
+    const { initialiseGraphs } = await import("../../src/frontend/graph");
+    initialiseGraphs();
+    document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
+    const view = document.querySelector<HTMLElement>('[data-graph-dialog-view="global"]')!;
+    await vi.waitFor(() => expect(view.dataset.graphError).toBe("true"));
+    expect(view.querySelector("canvas")).toBeNull();
+  });
+
   it("uses a bounded fallback for an oversized complete graph", async () => {
     const nodes = Array.from({ length: 251 }, (_, index) => ({
       id: `node-${index}`,
@@ -277,7 +291,7 @@ describe("interactive graphs", () => {
     document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
     const view = document.querySelector<HTMLElement>('[data-graph-dialog-view="global"]')!;
     await vi.waitFor(() => expect(view.querySelector("[data-graph-status]")?.textContent)
-      .toBe("Complete graph is too large to render interactively."));
+      .toBe("Notes 251 · Connections 0"));
 
     expect(view.querySelector("[data-graph-canvas]")).toBeNull();
     expect(view.querySelectorAll(".aui-graph__node-link")).toHaveLength(0);
@@ -349,19 +363,108 @@ describe("interactive graphs", () => {
     expect(view.dataset.graphScale).toBeUndefined();
   });
 
-  it("keeps the server-rendered linked-note fallback when local data is invalid", async () => {
+  it("reports invalid local data without disabling the global graph", async () => {
     document.querySelector<HTMLTemplateElement>("[data-local-graph-data]")?.content
       .querySelector("[data-graph-edge]")?.setAttribute("data-edge-target", "missing");
-    document.querySelector("[data-local-graph-section]")?.insertAdjacentHTML(
-      "beforeend",
-      '<div data-graph-fallback><a href="/b/">Beta</a></div>'
-    );
     const { initialiseGraphs } = await import("../../src/frontend/graph");
     initialiseGraphs();
 
     const view = document.querySelector<HTMLElement>("[data-graph-view]")!;
     expect(view.dataset.graphError).toBe("true");
-    expect(document.querySelector<HTMLElement>("[data-graph-fallback]")!.hidden).toBe(false);
-    expect(document.querySelector("[data-graph-fallback] a")?.getAttribute("href")).toBe("/b/");
+    expect(view.querySelector("[data-graph-status]")?.textContent).toBe("局部图不可用");
+    expect(document.querySelector<HTMLElement>('[data-graph-open="global"]')!.hidden).toBe(false);
+  });
+
+  it("mounts standalone kb global graph views without a local-graph section and renders partial backbone subgraphs", async () => {
+    document.body.innerHTML = `
+      <meta name="website:graph" content="/assets/website/graph.v1.json">
+      <div data-global-graph-view data-graph-mode="global" data-graph-searchable="true"><p data-graph-status>Loading</p></div>
+    `;
+    vi.spyOn(window, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          schema_version: 1,
+          status: "partial",
+          total_nodes: 380,
+          total_edges: 910,
+          nodes: [
+            { id: "CogNexus.md", title: "CogNexus", url: "/CogNexus/", degree: 4 },
+            { id: "Auto Link.md", title: "Auto Link", url: "/Auto%20Link/", degree: 2 }
+          ],
+          edges: [{ source: "CogNexus.md", target: "Auto Link.md", kind: "link", count: 1 }]
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const { initialiseGraphs } = await import("../../src/frontend/graph");
+    const dispose = initialiseGraphs();
+    const standalone = document.querySelector<HTMLElement>("[data-global-graph-view]")!;
+    await vi.waitFor(() => expect(standalone.querySelector("canvas")).not.toBeNull());
+    expect(standalone.dataset.graphPartial).toBe("true");
+    expect(standalone.querySelector("[data-graph-status]")?.textContent).toContain("Showing 2 of 380 notes");
+    expect(standalone.querySelector("[data-graph-search]")).not.toBeNull();
+    dispose();
+  });
+
+  it("moves the same loading atlas graph into the dialog and restores its localized filter", async () => {
+    document.body.innerHTML = `
+      <meta name="website:graph" content="/assets/website/graph.v1.json">
+      <button data-graph-open="global">Open full screen</button>
+      <div data-dialog-movable="graph-global" data-global-graph-view data-graph-mode="global" data-graph-searchable="true"
+           data-graph-search-aria="在关系图中筛选概念"
+           data-graph-search-count="{matches} / {total} 篇笔记">
+        <p data-graph-status>Loading</p>
+      </div>
+      <dialog data-dialog="graph-global">
+        <div data-dialog-content></div>
+      </dialog>
+    `;
+    let resolveFetch!: (res: Response) => void;
+    const fetchMock = vi.spyOn(window, "fetch").mockImplementation(
+      () => new Promise<Response>((resolve) => { resolveFetch = resolve; })
+    );
+
+    const { initialiseGraphs } = await import("../../src/frontend/graph");
+    const dispose = initialiseGraphs();
+    // Standalone mount started fetching; clicking "Open full screen" concurrently must reuse the in-flight request.
+    document.querySelector<HTMLElement>('[data-graph-open="global"]')!.click();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveFetch(
+      new Response(
+        JSON.stringify({
+          schema_version: 1,
+          nodes: [
+            { id: "a", title: "Alpha", url: "/a/", degree: 1 },
+            { id: "b", title: "Beta", url: "/b/", degree: 1 }
+          ],
+          edges: [{ source: "a", target: "b", kind: "link", count: 1 }]
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
+    const standalone = document.querySelector<HTMLElement>("[data-global-graph-view]")!;
+    await vi.waitFor(() => expect(standalone.querySelector("canvas")).not.toBeNull());
+    expect(document.querySelector('dialog[open] [data-global-graph-view]')).toBe(standalone);
+    expect(document.querySelectorAll("canvas")).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    const input = standalone.querySelector<HTMLInputElement>("[data-graph-search]")!;
+    expect(input.getAttribute("aria-label")).toBe("在关系图中筛选概念");
+    input.value = "Alpha";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(standalone.querySelector("[data-graph-search-count]")?.textContent).toBe("1 / 2 篇笔记");
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true }));
+    expect(input.value).toBe("Alpha");
+    expect(document.querySelector("dialog")!.open).toBe(true);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(input.value).toBe("");
+    expect(document.querySelector("dialog")!.open).toBe(true);
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(document.querySelector("dialog")!.open).toBe(false);
+    expect(standalone.parentElement).toBe(document.body);
+    dispose();
   });
 });

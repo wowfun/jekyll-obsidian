@@ -345,19 +345,20 @@ module JekyllObsidian
         model.graph_edges.each do |edge|
           source = edge.fetch("source")
           target = edge.fetch("target")
+          next if source == target
+
           edges_by_note[source] << edge
-          edges_by_note[target] << edge unless source == target
+          edges_by_note[target] << edge
           neighbours_by_note[source][target] = true
           neighbours_by_note[target][source] = true
         end
 
         model.notes.each_with_object({}) do |note, graphs|
-          neighbour_ids = neighbours_by_note[note.id].keys.reject { |id| id == note.id }
+          neighbour_ids = neighbours_by_note[note.id].keys
           next if neighbour_ids.empty?
 
-          selected = neighbour_ids.sort_by { |id| [-model.graph_degrees.fetch(id), id] }.first(GraphBudget::LOCAL_NODES - 1)
-          node_ids = [note.id, *selected].sort
-          nodes = node_ids.map do |id|
+          candidate_ids = [note.id, *neighbour_ids]
+          raw_nodes = candidate_ids.map do |id|
             target = model.notes_by_id.fetch(id)
             {
               "id" => id,
@@ -366,20 +367,12 @@ module JekyllObsidian
               "degree" => model.graph_degrees.fetch(id)
             }
           end
-          selected_ids = node_ids.to_h { |id| [id, true] }
-          edges = edges_by_note[note.id].select { |edge| selected_ids[edge.fetch("source")] && selected_ids[edge.fetch("target")] }.sort_by do |edge|
-            [edge.fetch("source"), edge.fetch("target"), edge.fetch("kind")]
-          end.first(GraphBudget::LOCAL_EDGES)
-          graph = { "current_id" => note.id, "nodes" => nodes, "edges" => edges,
-            "total_nodes" => neighbour_ids.size + 1,
-            "truncated" => selected.size < neighbour_ids.size || edges.size < edges_by_note[note.id].size }
-          while JSON.generate(graph).bytesize > GraphBudget::LOCAL_BYTES && nodes.size > 1
-            removed = nodes.reverse.find { |node| node.fetch("id") != note.id }
-            nodes.delete(removed)
-            edges.reject! { |edge| edge.fetch("source") == removed.fetch("id") || edge.fetch("target") == removed.fetch("id") }
-            graph["truncated"] = true
-          end
-          graphs[note.id] = graph if nodes.size > 1
+          pruned = GraphBudget.prune_local(
+            nodes: raw_nodes,
+            edges: edges_by_note[note.id],
+            current_id: note.id
+          )
+          graphs[note.id] = pruned if pruned.fetch("nodes").size > 1
         end
       end
 

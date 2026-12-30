@@ -249,7 +249,8 @@ for (const theme of ["minimal", "docs"]) {
     if (await context.isHidden()) await page.getByRole('button', { name: 'Context', exact: true }).click();
     await expect(context.locator('.local-graph__hint')).toBeHidden();
     await expect(context.locator('[data-graph-open=global]')).toBeHidden();
-    await expect(context.locator('[data-graph-fallback]')).toBeVisible();
+    await expect(context.locator('[data-local-graph-section]')).toBeHidden();
+    await expect(context.locator('[aria-labelledby^="backlinks-title-"] a').first()).toBeVisible();
   });
 
   test(`${theme} compact graphs require a modifier while expanded graphs zoom directly`, async ({ page, isMobile }) => {

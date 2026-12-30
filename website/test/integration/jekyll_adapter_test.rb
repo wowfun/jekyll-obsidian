@@ -563,9 +563,15 @@ class JekyllAdapterTest < Minitest::Test
       assert_includes connected, 'data-dialog="graph-global"', theme
       assert_includes connected, 'data-dialog="graph-local"', theme
       document = Nokogiri::HTML5(connected)
-      assert_equal 3, document.css("[data-graph-status]").size
+      assert_empty document.css("[data-local-graph-section] details"), theme
+      assert_equal "target.md", document.at_css(".relation-disclosure a.website-link")["data-note-id"], theme
+      target = Nokogiri::HTML5(File.read(File.join(themed_destination, "target", "index.html")))
+      assert_equal "connected.md", target.at_css('[aria-labelledby^="backlinks-title-"] a.website-link')["data-note-id"], theme
+      assert_equal 3, document.css(".graph-view [data-graph-status]").size
+      assert_equal "complete", document.at_css("[data-local-graph-data]")["data-graph-status"]
+      assert_empty document.css("[data-graph-search-placeholder]")
       messages = JekyllObsidian::LocalizedCompiler::MESSAGE_DEFAULTS
-      document.css("[data-graph-status]").each do |status|
+      document.css(".graph-view [data-graph-status]").each do |status|
         assert_equal messages.fetch("graph_loading"), status.text, theme
         assert_equal messages.fetch("graph_unavailable"), status.parent["data-graph-unavailable"], theme
       end

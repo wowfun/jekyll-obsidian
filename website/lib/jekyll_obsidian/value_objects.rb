@@ -166,6 +166,7 @@ module JekyllObsidian
 
   EffectiveThemeConfig = ImmutableRecord.define(
     :theme,
+    :locale,
     :features,
     :content,
     :comments,

@@ -1,9 +1,15 @@
 {% assign graph_ui = page.website.i18n.messages | default: site.data.website_message_defaults %}
-<div class="graph-view graph-view--{{ include.mode }}" data-graph-mode="{{ include.mode }}"
-  {% if include.mode == 'compact' %}data-graph-view data-current-note-id="{{ page.website.local_graph.current_id | escape }}"
-  {% elsif include.mode == 'global' %}data-graph-dialog-view="global"
+<div class="graph-view graph-view--{{ include.mode }}{% if include.standalone %} graph-view--standalone{% endif %}" data-graph-mode="{{ include.mode }}"
+  {% if include.standalone %}data-global-graph-view data-dialog-movable="graph-global" data-graph-searchable="true"
+  {% elsif include.mode == 'compact' %}data-graph-view data-current-note-id="{{ page.website.local_graph.current_id | escape }}"
+  {% elsif include.mode == 'global' %}data-graph-dialog-view="global"{% if include.searchable %} data-graph-searchable="true"{% endif %}
   {% else %}data-graph-dialog-view="local"{% endif %}
-  data-graph-too-large="{% if include.mode == 'global' %}{{ graph_ui.graph_too_large | escape }}{% else %}{{ graph_ui.graph_local_too_large | escape }}{% endif %}"
+  data-graph-partial-summary="{{ graph_ui.graph_partial_summary | escape }}"
+  {% if include.standalone or include.searchable %}
+  data-graph-search-placeholder="{{ graph_ui.graph_search_placeholder | escape }}"
+  data-graph-search-aria="{{ graph_ui.graph_search_aria | escape }}"
+  data-graph-search-count="{{ graph_ui.graph_search_count | escape }}"
+  {% endif %}
   data-graph-unavailable="{{ graph_ui.graph_unavailable | escape }}"
   data-graph-summary="{{ graph_ui.graph_summary | escape }}"
   data-graph-node-label="{{ graph_ui.graph_node_label | escape }}"

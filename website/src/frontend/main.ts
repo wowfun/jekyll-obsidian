@@ -116,7 +116,7 @@ function initialisePageFeatures(): void {
       })
       .catch(() => {});
   }
-  if (document.querySelector("[data-local-graph-section]")) {
+  if (document.querySelector("[data-local-graph-section], [data-global-graph-view], [data-graph-open]")) {
     void import("./graph")
       .then(({ initialiseGraphs }) => {
         if (generation === pageFeatureGeneration) cleanups.push(initialiseGraphs());

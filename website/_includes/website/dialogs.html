@@ -47,8 +47,13 @@
 {% if page.website.kind == 'home' and page.website.id %}{% assign graph_page = true %}{% endif %}
 {% assign has_graph_dialogs = false %}
 {% if graph_page and page.website.features.graph and page.website.local_graph %}{% assign has_graph_dialogs = true %}{% endif %}
+{% assign has_global_only_dialog = false %}
+{% if page.website.theme_data.kb_home and page.website.features.graph %}{% assign has_global_only_dialog = true %}{% endif %}
+{% if has_graph_dialogs or has_global_only_dialog %}
+  {% assign global_graph_searchable = false %}{% if include.theme == 'kb' %}{% assign global_graph_searchable = true %}{% endif %}
+  <dialog class="website-dialog website-dialog--graph" data-dialog="graph-global" aria-labelledby="global-graph-dialog-title"><div class="website-dialog__sheet"><header class="website-dialog__header"><h2 class="website-dialog__title" id="global-graph-dialog-title">{{ ui.full_graph | default: 'Full graph' | escape }}</h2><button class="website-dialog__close" type="button" data-dialog-close aria-label="{{ ui.close_full_graph | default: 'Close full graph' | escape }}">&times;</button></header><div class="website-dialog__body" data-dialog-content>{% unless page.website.theme_data.kb_home %}{% include website/graph-view.html mode="global" searchable=global_graph_searchable %}{% endunless %}</div></div></dialog>
+{% endif %}
 {% if has_graph_dialogs %}
-  <dialog class="website-dialog website-dialog--graph" data-dialog="graph-global" aria-labelledby="global-graph-dialog-title"><div class="website-dialog__sheet"><header class="website-dialog__header"><h2 class="website-dialog__title" id="global-graph-dialog-title">{{ ui.full_graph | default: 'Full graph' | escape }}</h2><button class="website-dialog__close" type="button" data-dialog-close aria-label="{{ ui.close_full_graph | default: 'Close full graph' | escape }}">&times;</button></header><div class="website-dialog__body">{% include website/graph-view.html mode="global" %}</div></div></dialog>
   <dialog class="website-dialog website-dialog--graph" data-dialog="graph-local" aria-labelledby="expanded-graph-dialog-title"><div class="website-dialog__sheet"><header class="website-dialog__header"><h2 class="website-dialog__title" id="expanded-graph-dialog-title">{{ ui.local_graph | default: 'Local graph' | escape }}</h2><button class="website-dialog__close" type="button" data-dialog-close aria-label="{{ ui.close_local_graph | default: 'Close local graph' | escape }}">&times;</button></header><div class="website-dialog__body">{% include website/graph-view.html mode="expanded" %}</div></div></dialog>
 {% endif %}
 

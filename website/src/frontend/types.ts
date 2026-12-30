@@ -48,7 +48,9 @@ export interface GraphEdge {
 
 export interface GraphPayload {
   schema_version: 1;
-  truncated?: boolean;
+  status?: "complete" | "partial" | "stats_only";
+  total_nodes?: number;
+  total_edges?: number;
   nodes: GraphNode[];
   edges: GraphEdge[];
 }
