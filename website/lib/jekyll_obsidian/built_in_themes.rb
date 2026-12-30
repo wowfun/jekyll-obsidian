@@ -427,13 +427,23 @@ module JekyllObsidian
       end
 
       def topic_anchor_map(notes, config)
-        used = Hash.new(0)
+        used = {}
         topics = notes.flat_map { |note| topics_for(note, config) }.uniq { |topic| topic_identity(topic) }
         topics.sort_by { |topic| [topic.fetch("name").downcase, topic.fetch("name"), topic["url"].to_s] }.to_h do |topic|
           base = config.url_builder.slug(topic.fetch("name"))
-          used[base] += 1
-          [topic_identity(topic), used[base] == 1 ? base : "#{base}-#{used[base]}"]
+          [topic_identity(topic), unique_anchor(base, used)]
         end
+      end
+
+      # A generated suffix can itself be the slug of another name.
+      def unique_anchor(base, used)
+        anchor = base
+        while used.key?(anchor)
+          used[base] += 1
+          anchor = "#{base}-#{used[base]}"
+        end
+        used[anchor] = 1
+        anchor
       end
 
       def topics_for(note, config)

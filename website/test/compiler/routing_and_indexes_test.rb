@@ -227,7 +227,7 @@ class RoutingAndIndexesTest < Minitest::Test
       publish: true
       content_type: post
       date: 2026-07-30
-      tags: ["a b", "a-b"]
+      tags: ["a b", "a-b", "a-b-2"]
       updated: 2026-07-30
       ---
       # Tagged post
@@ -241,6 +241,6 @@ class RoutingAndIndexesTest < Minitest::Test
     assert_includes anchors, "a-b"
     assert_includes anchors, "a-b-2"
     tag_links = page(result, "/blog/tags/").data.dig("website", "tag_links")
-    assert_equal ["a-b", "a-b-2"], tag_links.map { |item| item.fetch("anchor") }
+    assert_equal ["a-b", "a-b-2", "a-b-2-2"], tag_links.map { |item| item.fetch("anchor") }
   end
 end
