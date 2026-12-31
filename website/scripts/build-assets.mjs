@@ -173,15 +173,17 @@ const metafileInputKeys = Object.keys(metafileInputs);
 
 function resolvePrettyAuiEntry(entry) {
   if (importMode === "package") {
-    const absResolved = requireFromProject.resolve(`@pretty-aui/${entry}`);
-    const candidates = [
-      toProjectRelative(absResolved),
-      toProjectRelative(realpathSync(absResolved))
-    ];
+    const [pkgShort, subpath] = entry.split("/", 2);
+    const pkgDir = path.dirname(realpathSync(requireFromProject.resolve(`@pretty-aui/${pkgShort}/package.json`)));
+    const distFile = path.join(pkgDir, "dist", `${subpath}.js`);
+    const candidates = [toProjectRelative(distFile)];
+    try {
+      const esmAbs = fileURLToPath(import.meta.resolve(`@pretty-aui/${entry}`));
+      candidates.push(toProjectRelative(esmAbs), toProjectRelative(realpathSync(esmAbs)));
+    } catch {}
     for (const candidate of candidates) {
       if (Object.hasOwn(metafileInputs, candidate)) return candidate;
     }
-    const [pkgShort, subpath] = entry.split("/", 2);
     const suffixRe = new RegExp(`(?:^|/)@pretty-aui/${pkgShort}/(?:dist/)?${subpath}\\.js$`);
     const matched = metafileInputKeys.find((key) => suffixRe.test(key));
     if (matched) return matched;
