@@ -40,7 +40,9 @@ module JekyllObsidian
         ["jekyll-obsidian", "_#{VERSION}_"]
       end
 
-      arguments = ["build", "--baseurl", @environment.fetch("SITE_BASEURL", "")]
+      arguments = ["build"]
+      baseurl = @environment.fetch("SITE_BASEURL", "")
+      arguments += ["--baseurl", baseurl] unless baseurl.empty?
       origin = @environment.fetch("SITE_ORIGIN", "")
       arguments += ["--url", origin] unless origin.empty?
       run_command(*command, *arguments)

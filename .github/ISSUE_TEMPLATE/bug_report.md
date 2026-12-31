@@ -1,13 +1,13 @@
 ---
 name: Bug report
-about: Report a bug
+about: Report a bug in jekyll-obsidian-site or GitHub Action
 title: "[BUG] "
-labels: bug
+labels: "bug, kind/triage"
 assignees: ''
 
 ---
 
 A clear and concise description of what the bug is.
 
-## Environment
-OS, version, relevant dependencies, etc.
+## Diagnostics
+Paste output of `jekyll-obsidian --version` (or Action tag/commit SHA), `ruby -v`, OS, and `.github/jekyll-obsidian.yml` theme setting.

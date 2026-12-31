@@ -1,6 +1,8 @@
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
@@ -64,11 +66,38 @@ const outputs = Object.entries(result.metafile.outputs)
   .sort((left, right) => left.outputPath.localeCompare(right.outputPath));
 
 const license = "pretty-aui-LICENSE.txt";
-const vendor = "src/frontend/vendor/pretty-aui";
-const notices = await Promise.all(["LICENSE", "THIRD_PARTY_LICENSES.txt"].map(file =>
-  readFile(path.join(projectRoot, vendor, file), "utf8")
-));
-await writeFile(path.join(staged.stagingDirectory, license), notices.join("\n"));
+const prettyAuiConfigPath = path.join(projectRoot, "pretty-aui.json");
+const prettyAuiConfig = existsSync(prettyAuiConfigPath)
+  ? JSON.parse(await readFile(prettyAuiConfigPath, "utf8"))
+  : { importMode: "vendor", vendorDir: "src/frontend/vendor/pretty-aui" };
+const importMode = prettyAuiConfig.importMode ?? "vendor";
+const vendor = prettyAuiConfig.vendorDir ?? "src/frontend/vendor/pretty-aui";
+const requireFromProject = createRequire(path.join(projectRoot, "package.json"));
+const toProjectRelative = (absPath) => path.relative(projectRoot, absPath).split(path.sep).join("/");
+
+let licenseInputPaths;
+if (importMode === "package") {
+  const packageRoots = ["@pretty-aui/core", "@pretty-aui/wikilink"].map((pkgName) =>
+    path.dirname(realpathSync(requireFromProject.resolve(`${pkgName}/package.json`)))
+  );
+  const candidateLicenseAbs = [
+    path.join(packageRoots[0], "LICENSE"),
+    ...packageRoots.map((dir) => path.join(dir, "THIRD_PARTY_NOTICES.md")),
+    path.join(projectRoot, prettyAuiConfig.uiDir ?? "src/frontend/ui", "THIRD_PARTY_NOTICES.md")
+  ].filter((absPath, idx, arr) => existsSync(absPath) && arr.indexOf(absPath) === idx);
+  if (candidateLicenseAbs.length === 0) {
+    throw new Error("Could not locate LICENSE / THIRD_PARTY_NOTICES.md for @pretty-aui packages");
+  }
+  licenseInputPaths = candidateLicenseAbs.map(toProjectRelative);
+  const notices = await Promise.all(candidateLicenseAbs.map((file) => readFile(file, "utf8")));
+  await writeFile(path.join(staged.stagingDirectory, license), notices.join("\n"));
+} else {
+  licenseInputPaths = [`${vendor}/LICENSE`, `${vendor}/THIRD_PARTY_LICENSES.txt`];
+  const notices = await Promise.all(licenseInputPaths.map((file) =>
+    readFile(path.join(projectRoot, file), "utf8")
+  ));
+  await writeFile(path.join(staged.stagingDirectory, license), notices.join("\n"));
+}
 const files = outputs
   .map(({ outputPath }) => path.relative(staged.stagingDirectory, outputPath).split(path.sep).join("/"))
   .filter((outputPath) => outputPath !== "manifest.json")
@@ -139,10 +168,36 @@ const featureSources = {
 
 // Follow the installed entry points, including their hashed chunks. Shared
 // dependencies used by dialogs, scrollbars and the outline may load eagerly.
+const metafileInputs = result.metafile.inputs;
+const metafileInputKeys = Object.keys(metafileInputs);
+
+function resolvePrettyAuiEntry(entry) {
+  if (importMode === "package") {
+    const absResolved = requireFromProject.resolve(`@pretty-aui/${entry}`);
+    const candidates = [
+      toProjectRelative(absResolved),
+      toProjectRelative(realpathSync(absResolved))
+    ];
+    for (const candidate of candidates) {
+      if (Object.hasOwn(metafileInputs, candidate)) return candidate;
+    }
+    const [pkgShort, subpath] = entry.split("/", 2);
+    const suffixRe = new RegExp(`(?:^|/)@pretty-aui/${pkgShort}/(?:dist/)?${subpath}\\.js$`);
+    const matched = metafileInputKeys.find((key) => suffixRe.test(key));
+    if (matched) return matched;
+    throw new Error(`Expected @pretty-aui/${entry} in esbuild metafile.inputs (package mode), but no matching module was bundled.`);
+  }
+  const candidate = `${vendor}/${entry}.js`;
+  if (!Object.hasOwn(metafileInputs, candidate)) {
+    throw new Error(`Expected ${candidate} in esbuild metafile.inputs (vendor mode), but it was not bundled.`);
+  }
+  return candidate;
+}
+
 function vendorClosure(entries) {
-  const modules = new Set(entries.map(entry => `${vendor}/${entry}.js`));
+  const modules = new Set(entries.map(resolvePrettyAuiEntry));
   for (const file of modules) {
-    for (const dependency of result.metafile.inputs[file]?.imports ?? []) {
+    for (const dependency of metafileInputs[file]?.imports ?? []) {
       if (!dependency.external && dependency.kind !== "dynamic-import") modules.add(dependency.path);
     }
   }
@@ -223,7 +278,8 @@ await staged.commit();
 // the gem's manifest contract. Count only statically imported JavaScript.
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const inputPaths = [...new Set([...Object.keys(result.metafile.inputs),
-  `${vendor}/LICENSE`, `${vendor}/THIRD_PARTY_LICENSES.txt`,
+  ...licenseInputPaths,
+  ...(existsSync(prettyAuiConfigPath) ? ["pretty-aui.json"] : []),
   "scripts/build-assets.mjs", "scripts/cache-boundary.mjs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json"
 ])].sort();
 const inputs = Object.fromEntries(await Promise.all(inputPaths.map(async file =>

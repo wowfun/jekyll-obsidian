@@ -26,20 +26,29 @@ class ActionBuildTest < Minitest::Test
     assert_output_path
   end
 
-  def test_bundle_uses_host_lock_and_frozen_environment_without_rewriting_files
+  def test_bundle_uses_host_lock_and_frozen_environment_without_rewriting_files_or_overriding_host_baseurl
     write_bundle
     before = %w[Gemfile Gemfile.lock].to_h { |name| [name, File.binread(File.join(@host, name))] }
     @environment["SITE_BASEURL"] = ""
     @environment["SITE_ORIGIN"] = ""
     build
     assert_equal ["bundle", "_#{Bundler::VERSION}_", "install"], @commands.first[1]
-    assert_equal ["bundle", "_#{Bundler::VERSION}_", "exec", "jekyll-obsidian", "build", "--baseurl", ""], @commands.last[1]
+    assert_equal ["bundle", "_#{Bundler::VERSION}_", "exec", "jekyll-obsidian", "build"], @commands.last[1]
     @commands.each do |environment, _arguments, root|
       assert_equal File.join(@host, "Gemfile"), environment["BUNDLE_GEMFILE"]
       assert_equal "true", environment["BUNDLE_FROZEN"]
       assert_equal @host, root
     end
     before.each { |name, bytes| assert_equal bytes, File.binread(File.join(@host, name)) }
+    assert_output_path
+  end
+
+  def test_bundle_forwards_explicit_non_empty_baseurl_and_origin
+    write_bundle
+    @environment["SITE_BASEURL"] = "/feedgarden"
+    @environment["SITE_ORIGIN"] = "https://sinputer.top"
+    build
+    assert_equal ["bundle", "_#{Bundler::VERSION}_", "exec", "jekyll-obsidian", "build", "--baseurl", "/feedgarden", "--url", "https://sinputer.top"], @commands.last[1]
     assert_output_path
   end
 
