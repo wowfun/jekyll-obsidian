@@ -25,7 +25,10 @@ Gem::Specification.new do |spec|
   end
   spec.add_runtime_dependency "jekyll", "4.4.1"
   spec.add_runtime_dependency "commonmarker", "3.1.0"
+  spec.add_runtime_dependency "base64", ">= 0.2", "< 1.0"
+  spec.add_runtime_dependency "bigdecimal", ">= 3.1", "< 5.0"
   spec.add_runtime_dependency "cgi", "~> 0.5"
+  spec.add_runtime_dependency "logger", "~> 1.6"
   spec.add_runtime_dependency "nokogiri", "~> 1.18"
   spec.add_runtime_dependency "listen", "~> 3.10"
   spec.add_runtime_dependency "tomlrb", "~> 3.0"

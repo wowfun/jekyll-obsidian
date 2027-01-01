@@ -94,6 +94,17 @@ jobs:
       - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973
         with:
           ruby-version: '4.0.6'
+      - name: Wait for RubyGems index propagation
+        run: |
+          version=$(ruby -r ./.builder-action/website/lib/jekyll_obsidian/version -e 'print JekyllObsidian::VERSION')
+          for attempt in 1 2 3 4 5 6; do
+            if gem list --remote --exact --all --pre jekyll-obsidian-site | grep -Fq "$version"; then
+              exit 0
+            fi
+            echo "Waiting for RubyGems specs index propagation (attempt $attempt/6)..."
+            sleep $((attempt * 5))
+          done
+          gem list --remote --exact --all --pre jekyll-obsidian-site | grep -Fq "$version"
       - name: Create an independent host
         env:
           HOST_MODE: ${{ matrix.host }}
