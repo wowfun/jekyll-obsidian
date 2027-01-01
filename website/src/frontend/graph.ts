@@ -2,8 +2,8 @@ import {
   parseLocalGraphTemplate,
   validateGraphPayload,
   type ValidatedGraphOutcome,
-} from "./vendor/pretty-aui/wikilink/graph.js";
-import { isComposingKeyEvent } from "./vendor/pretty-aui/core/dom.js";
+} from "@pretty-aui/wikilink/graph";
+import { isComposingKeyEvent } from "@pretty-aui/core/dom";
 import { fetchJson, parseGraphPayload } from "./data";
 import { openWebsiteDialog } from "./dialogs";
 import { mountRelationshipGraph } from "./ui/relationship-graph";

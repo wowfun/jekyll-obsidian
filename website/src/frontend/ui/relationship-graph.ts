@@ -8,8 +8,8 @@ import {
   resolveEffectiveTheme,
   setInlineStyle,
   type Destroyable,
-} from "../vendor/pretty-aui/core/dom.js";
-import { createRovingFocus } from "../vendor/pretty-aui/core/focus.js";
+} from "@pretty-aui/core/dom";
+import { createRovingFocus } from "@pretty-aui/core/focus";
 import {
   GRAPH_HIT_PADDING_PX,
   computeGraphScreenRadius,
@@ -20,7 +20,7 @@ import {
   type GraphMode,
   type GraphPayloadInput,
   type ValidatedGraphOutcome,
-} from "../vendor/pretty-aui/wikilink/graph.js";
+} from "@pretty-aui/wikilink/graph";
 
 export interface RelationshipGraphLabels {
   readonly title?: string;

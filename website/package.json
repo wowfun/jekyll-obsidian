@@ -1,6 +1,6 @@
 {
   "name": "jekyll-obsidian",
-  "version": "0.4.0",
+  "version": "0.4.0.rc1",
   "private": true,
   "type": "module",
   "description": "Frontend development and browser checks for jekyll-obsidian.",
@@ -11,9 +11,11 @@
   "scripts": {
     "build": "node scripts/build-assets.mjs",
     "clean": "bin/clean",
+    "ui:check": "pretty-aui check",
+    "ui:sync": "pretty-aui sync --overwrite",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run build && pnpm run test:prepared",
-    "test:prepared": "pnpm run typecheck && vitest run && node --test tests/node/**/*.test.mjs",
+    "test:prepared": "pnpm run ui:check && pnpm run typecheck && vitest run && node --test tests/node/**/*.test.mjs",
     "test:watch": "vitest",
     "build:browser-sites": "node tests/browser/build-sites.mjs",
     "test:browser": "pnpm run build && pnpm run test:browser:prepared",
@@ -22,12 +24,15 @@
   },
   "dependencies": {
     "@mathjax/src": "4.1.3",
+    "@pretty-aui/core": "0.0.1-rc.1",
+    "@pretty-aui/wikilink": "0.0.1-rc.1",
     "mermaid": "13.0.0",
     "minisearch": "7.2.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
+    "@pretty-aui/cli": "0.0.1-rc.1",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
     "typescript": "7.1.2",

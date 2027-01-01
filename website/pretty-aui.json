@@ -1,9 +1,19 @@
 {
   "schemaVersion": 1,
+  "version": "0.0.1-rc.1",
   "target": "web-dom",
   "lang": "ts",
-  "importMode": "vendor",
-  "vendorDir": "src/frontend/vendor/pretty-aui",
+  "importMode": "package",
   "uiDir": "src/frontend/ui",
-  "cssDir": "src/frontend/styles/aui"
+  "cssDir": "src/frontend/styles/aui",
+  "hostScanDirs": [
+    "src/frontend"
+  ],
+  "components": [
+    "relationship-graph",
+    "search-dialog"
+  ],
+  "extraStyles": [
+    "hover-preview.css"
+  ]
 }

@@ -2,12 +2,12 @@ import {
   createDisposeBag,
   type Destroyable,
   type DisposeBag,
-} from "../vendor/pretty-aui/core/dom.js";
+} from "@pretty-aui/core/dom";
 import {
   bindSearchResultListNavigation,
   createSearchQueryScheduler,
   formatSearchMessage,
-} from "../vendor/pretty-aui/core/search-panel.js";
+} from "@pretty-aui/core/search-panel";
 
 export interface EnhancedSearchResult {
   readonly title: string;

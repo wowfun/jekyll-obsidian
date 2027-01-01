@@ -1,4 +1,4 @@
-import { bindHeadingOutline } from "./vendor/pretty-aui/wikilink/outline.js";
+import { bindHeadingOutline } from "@pretty-aui/wikilink/outline";
 
 export function initialiseOutline(): () => void {
   return bindHeadingOutline().destroy;

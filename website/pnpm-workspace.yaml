@@ -1,4 +1,8 @@
 allowBuilds:
   esbuild@0.28.2: true
   fsevents@2.3.3: false
+minimumReleaseAgeExclude:
+  - '@pretty-aui/cli@0.0.1-rc.1'
+  - '@pretty-aui/core@0.0.1-rc.1'
+  - '@pretty-aui/wikilink@0.0.1-rc.1'
 strictDepBuilds: true

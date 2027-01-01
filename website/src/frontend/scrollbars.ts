@@ -1,5 +1,5 @@
-import { createDisposeBag } from "./vendor/pretty-aui/core/dom.js";
-import { trackAutoHideScrollbars } from "./vendor/pretty-aui/core/scroll.js";
+import { createDisposeBag } from "@pretty-aui/core/dom";
+import { trackAutoHideScrollbars } from "@pretty-aui/core/scroll";
 
 const SCROLLBAR_IDLE_MS = 1200;
 const owners = new WeakMap<Document, () => void>();

@@ -1,10 +1,10 @@
-import { getOverlayRoot } from "./vendor/pretty-aui/core/dom.js";
+import { getOverlayRoot } from "@pretty-aui/core/dom";
 import {
   createHoverPreviewController,
   type MountedPreviewCard,
   type PreviewCardMountContext,
   type PreviewCatalog,
-} from "./vendor/pretty-aui/wikilink/preview.js";
+} from "@pretty-aui/wikilink/preview";
 import { fetchJson, parseCatalogPayload } from "./data";
 import { requireSiteUrl } from "./urls";
 

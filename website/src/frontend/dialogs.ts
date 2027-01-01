@@ -1,4 +1,4 @@
-import { bindNativeDialog, type DialogBehaviorHandle } from "./vendor/pretty-aui/core/native-dialog.js";
+import { bindNativeDialog, type DialogBehaviorHandle } from "@pretty-aui/core/native-dialog";
 
 export type WebsiteDialogName = "search" | "browse" | "context" | "graph-global" | "graph-local" | "media" | "export";
 const handles = new Map<HTMLDialogElement, DialogBehaviorHandle>();

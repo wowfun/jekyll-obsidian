@@ -69,26 +69,13 @@ Do not bypass package tests when running Ruby checks separately: rebuild assets 
 
 The build manifest records each theme's and feature's deployable files. Each theme ships its own SVG favicon matching the site mark. The shared head resolves its URL against the deployment base path. Graph, previews, math, Mermaid, and search load independently of the theme entries. Themes load archive controls, favorites, the media viewer and source copying only on pages with the corresponding content. Each theme’s synchronous JavaScript is limited to 45,000 bytes and 18,000 bytes gzipped. Run `--skip-assets` only after a fresh asset build.
 
-The website checks in the pretty-aui browser modules, declarations and source maps under `src/frontend/vendor/pretty-aui`. Published assets include the licenses and omit source maps. The build checks lazy dependencies using esbuild imports and keeps file hashes and initial script sizes in the private build cache.
+The website consumes `@pretty-aui/core` and `@pretty-aui/wikilink` directly as npm packages (`importMode: "package"` in `website/pretty-aui.json`) and checks in declarative recipes under `src/frontend/ui` and stylesheets under `src/frontend/styles/aui`. Published assets include the combined licenses and omit source maps. The build checks lazy dependencies using esbuild imports and keeps file hashes and initial script sizes in the private build cache.
 
-Set `PRETTY_AUI_ROOT` to a local checkout of [pretty-aui](https://github.com/wowfun/pretty-aui). The current files were generated from a working tree based on `862691b5ce60122f95bd9250aed788c4e3bcb720` with local `search-dialog` base-URL hoisting. That commit alone cannot reproduce this snapshot. Verify the generated files against the source checkout before release.
-
-To refresh the runtime, graph and search recipes, and styles from one checkout, run these commands in `website/`. Review local changes in the vendor, UI and stylesheet directories first. The vendor command removes obsolete files from its destination.
+To refresh or verify the checked-in recipes and styles against the pinned `@pretty-aui/cli` version in `website/pretty-aui.json`, run these commands in `website/`:
 
 ```sh
-upstream="${PRETTY_AUI_ROOT:?Set PRETTY_AUI_ROOT to your pretty-aui checkout}"
-git -C "$upstream" rev-parse HEAD
-git -C "$upstream" status --short
-(cd "$upstream" && pnpm install --frozen-lockfile && pnpm run build)
-cli="$upstream/packages/cli/bin/pretty-aui.mjs"
-styles="$upstream/packages/cli/dist/registry/targets/web-dom/styles"
-entries=@pretty-aui/core/dom,@pretty-aui/core/focus,@pretty-aui/core/native-dialog,@pretty-aui/core/scroll,@pretty-aui/core/search-panel,@pretty-aui/wikilink/graph,@pretty-aui/wikilink/outline,@pretty-aui/wikilink/preview
-node "$cli" vendor src/frontend/vendor/pretty-aui --entries "$entries" --overwrite
-node "$cli" add relationship-graph search-dialog --overwrite
-cp "$styles/hover-preview.css" src/frontend/styles/aui/
-node "$cli" vendor src/frontend/vendor/pretty-aui --entries "$entries" --check
-node "$cli" diff relationship-graph search-dialog --check
-cmp "$styles/hover-preview.css" src/frontend/styles/aui/hover-preview.css
+pnpm run ui:sync
+pnpm run ui:check
 ```
 
 Keep theme overrides in `styles.css`. The website owns the color scheme, server-rendered dialog and navigation markup, search worker, and the preview card’s keyboard access and localized text. The search recipe renders results, validates links and handles keyboard navigation and input composition.

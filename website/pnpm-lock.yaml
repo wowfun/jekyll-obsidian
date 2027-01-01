@@ -11,6 +11,12 @@ importers:
       '@mathjax/src':
         specifier: 4.1.3
         version: 4.1.3
+      '@pretty-aui/core':
+        specifier: 0.0.1-rc.1
+        version: 0.0.1-rc.1
+      '@pretty-aui/wikilink':
+        specifier: 0.0.1-rc.1
+        version: 0.0.1-rc.1
       mermaid:
         specifier: 13.0.0
         version: 13.0.0
@@ -24,6 +30,9 @@ importers:
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
+      '@pretty-aui/cli':
+        specifier: 0.0.1-rc.1
+        version: 0.0.1-rc.1
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -476,6 +485,16 @@ packages:
     resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
+
+  '@pretty-aui/cli@0.0.1-rc.1':
+    resolution: {integrity: sha512-HaRwYsSqZBeCMoHc+96uUTWGa0TbmdqP4wGy7ncIAKiFgH7Zs3edjGZ29R/efmjhtGrOoIf/DsJwjtwWgSvgEg==}
+    hasBin: true
+
+  '@pretty-aui/core@0.0.1-rc.1':
+    resolution: {integrity: sha512-c25ACDGEwIuougv/eMaWUKigvY9ABZzuoX1dkJOFVtAOpEaDEc8wncyFWAB/H6CVnX2bRACpmsWbuWpDRQJWHA==}
+
+  '@pretty-aui/wikilink@0.0.1-rc.1':
+    resolution: {integrity: sha512-JDShpTiwWPILZXG7yeEWEc0OoTGwW1vhlJhM9PLrBaVcryynLRFh0dqrd97tskgT5HY17HmInNgobX1eoevhSg==}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     resolution: {integrity: sha512-aWR+XKH9+rW7m5fWq/5360J3mHycrx/o6xZM2DQFdJnTMdyP7/WzxPjhtLbVWdKo2y612/4U1bWqb3HQhiF7vg==}
@@ -1385,6 +1404,14 @@ snapshots:
   '@playwright/test@1.66.1':
     dependencies:
       playwright: 1.66.1
+
+  '@pretty-aui/cli@0.0.1-rc.1': {}
+
+  '@pretty-aui/core@0.0.1-rc.1': {}
+
+  '@pretty-aui/wikilink@0.0.1-rc.1':
+    dependencies:
+      '@pretty-aui/core': 0.0.1-rc.1
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     optional: true
