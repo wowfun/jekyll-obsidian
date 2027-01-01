@@ -387,7 +387,8 @@ module JekyllObsidian
     end
 
     def compile(site, layout)
-      reference_time = Time.now
+      raw_reference_time = ENV["JEKYLL_OBSIDIAN_REFERENCE_TIME"]
+      reference_time = raw_reference_time && !raw_reference_time.empty? ? Time.iso8601(raw_reference_time) : Time.now
       repository = repository_identity(site, layout)
       Jekyll.logger.warn("Website:", "repository identity unavailable; GitHub collaboration links are hidden") unless repository
       website = site.config.fetch("website")

@@ -12,6 +12,7 @@ const environment = {
   GITHUB_REPOSITORY: "example/jekyll-obsidian",
   JEKYLL_ENV: "production",
   JEKYLL_OBSIDIAN_GITHUB_MARKDOWN_MANIFEST_IN: ".jekyll-obsidian-cache/github-markdown-browser.json",
+  JEKYLL_OBSIDIAN_REFERENCE_TIME: "2026-10-15T12:00:00Z",
 };
 
 function build(host, theme, name, config, { url = "http://127.0.0.1:4173", baseurl = `/__site__/${name}` } = {}) {

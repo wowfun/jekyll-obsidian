@@ -915,7 +915,7 @@ test("Mermaid HTML labels render and stay inside each theme reading column", asy
     const figure = content.locator(":scope > .mermaid-diagram");
     await expect(figure).toBeVisible();
     await expect(content.locator("pre[data-mermaid-error]")).toHaveCount(0);
-    await expect(figure.locator("foreignObject br")).toHaveCount(1);
+    await expect(figure.locator("g.node[data-id='Source'] text tspan")).toHaveText(["Markdown", "source"]);
     expect(await figure.locator("template[data-mermaid-source]").evaluate((template) =>
       (template as HTMLTemplateElement).content.textContent
     )).toContain("<br/>");
@@ -949,7 +949,7 @@ test("Mermaid HTML labels render and stay inside each theme reading column", asy
     await expect(content.locator(".mermaid-diagram > svg[data-render-cycle='initial']")).toHaveCount(0);
     const redrawn = content.locator(":scope > .mermaid-diagram");
     await expect(redrawn).toBeVisible();
-    await expect(redrawn.locator("foreignObject br")).toHaveCount(1);
+    await expect(redrawn.locator("g.node[data-id='Source'] text tspan")).toHaveText(["Markdown", "source"]);
     await expect(redrawn.locator("button[data-copy-source]")).toHaveCount(1);
     await expect(redrawn.locator("button[data-copy-source]")).toHaveAccessibleName("Copy diagram source");
     await expect(redrawn.locator("button[data-mermaid-expand]")).toHaveCount(1);
